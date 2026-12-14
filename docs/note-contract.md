@@ -21,7 +21,7 @@ A note is plain Markdown with YAML frontmatter. The contract is small on purpose
 - A filed note is named for what it holds, in plain Title Case, 2 to 6 words and about 45 characters at most.
 - The name has none of `: / \ ? * " < > | # [ ] , . ^`, so it is safe in a filename, a `[[wikilink]]` (where `#` and `^`
   start a heading or block reference) and a YAML list, and no doubled, leading or trailing space.
-- Names are unique across the vault. A name changes only through a rename tool that rewrites every link.
+- Names are unique across the vault. A name changes only through `tools/vault_rename.py`, which renames the note and rewrites every link to it.
 - Links are `[[stem]]`, with no path and no alias.
 - An inbox capture may keep a working name. The sweep gives it the plain title.
 

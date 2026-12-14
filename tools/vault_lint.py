@@ -670,37 +670,43 @@ def _check_freshness(note: Note, ctx: Context) -> List[Finding]:
     return out
 
 
-def _check_name(note: Note, ctx: Context) -> List[Finding]:
-    """Findings on a filed note's name. The inbox keeps its working names."""
-    if note.zone == "inbox":
+def name_problems(stem: str, profile: "vault_profile.Profile", zone: str) -> List[Tuple[str, str]]:
+    """Returns (level, message) pairs for a filed note's name. The inbox keeps its working names.
+
+    The level is ERROR or WARN. The lint and the rename tool share this rule.
+    """
+    if zone == "inbox":
         return []
-    stem = note.stem
-    out: List[Finding] = []
+    out: List[Tuple[str, str]] = []
     illegal = sorted(set(NAME_ILLEGAL.findall(stem)))
     if illegal:
-        out.append(Finding(ERROR, note.rel, f"name has {' '.join('`' + c + '`' for c in illegal)}, "
-                                            "which breaks a filename, link or list"))
+        out.append((ERROR, f"name has {' '.join('`' + c + '`' for c in illegal)}, "
+                           "which breaks a filename, link or list"))
     if stem != stem.strip() or "  " in stem:
-        out.append(Finding(ERROR, note.rel, "name has a doubled, leading or trailing space"))
+        out.append((ERROR, "name has a doubled, leading or trailing space"))
     title = stem.strip()
     if DATE_PREFIX.match(stem):
-        if ctx.profile.names != "date-title":
-            out.append(Finding(ERROR, note.rel, "name starts with a date: drop it, or set `names: date-title` "
-                                                "in the profile"))
+        if profile.names != "date-title":
+            out.append((ERROR, "name starts with a date: drop it, or set `names: date-title` in the profile"))
             return out
         if not valid_date(stem[:10]):
-            out.append(Finding(ERROR, note.rel, "the date at the start of the name is not a real date"))
+            out.append((ERROR, "the date at the start of the name is not a real date"))
         if stem[10:11] != " ":
-            out.append(Finding(ERROR, note.rel, "a dated name is `YYYY-MM-DD Title`: put a space after the date"))
+            out.append((ERROR, "a dated name is `YYYY-MM-DD Title`: put a space after the date"))
             return out
         title = stem[11:].strip()
     if not title or not (title[0].isupper() or title[0].isdigit()):
-        out.append(Finding(ERROR, note.rel, "name is not a plain Title Case title, such as `Policy Breakdown`"))
+        out.append((ERROR, "name is not a plain Title Case title, such as `Policy Breakdown`"))
     if len(title) > NAME_MAX_CHARS:
-        out.append(Finding(WARN, note.rel, f"name is longer than about {NAME_MAX_CHARS} characters"))
+        out.append((WARN, f"name is longer than about {NAME_MAX_CHARS} characters"))
     if len(title.split()) > NAME_MAX_WORDS:
-        out.append(Finding(WARN, note.rel, f"name has more than {NAME_MAX_WORDS} words"))
+        out.append((WARN, f"name has more than {NAME_MAX_WORDS} words"))
     return out
+
+
+def _check_name(note: Note, ctx: Context) -> List[Finding]:
+    """Findings on a filed note's name. The inbox keeps its working names."""
+    return [Finding(level, note.rel, message) for level, message in name_problems(note.stem, ctx.profile, note.zone)]
 
 
 def _check_unique(notes: List[Note], external: Dict[str, str]) -> List[Finding]:
