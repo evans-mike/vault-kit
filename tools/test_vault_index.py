@@ -229,6 +229,10 @@ class TestFreshnessLines(IndexCase):
         self.assertEqual(len(lines), 10)
         self.assertFalse([x for x in lines if "more" in x])
 
+    def test_light_profile_skips_freshness_lines(self):
+        self.put("notes/Old Source.md", note_text(type="source", created=days_ago(200)))
+        self.assertEqual(self.attention(profile=LIGHT_FILED), ["Nothing needs attention."])
+
 
 class TestReviewLines(IndexCase):
     def test_due_and_overdue_notes_are_listed_oldest_first(self):
