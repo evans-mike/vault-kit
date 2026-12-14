@@ -220,7 +220,8 @@ def attention_lines(notes: Sequence[Note], findings: Sequence[Finding], today: d
     if findings:
         errors = sum(f.level == ERROR for f in findings)
         lines.append(f"- Problems: {plural(errors, 'error')}, {plural(len(findings) - errors, 'warning')}; see Problems")
-    lines += freshness_lines(notes, today)
+    if profile.name != "light":
+        lines += freshness_lines(notes, today)
     lines += review_lines(notes, today)
     if profile.fact_check:
         lines += fact_check_lines(notes, today)
