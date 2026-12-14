@@ -350,6 +350,29 @@ class TestFiles(unittest.TestCase):
         self.assertEqual(vault_profile.DEFAULT_PROFILE.name, "strict.yml")
         self.assertTrue(vault_profile.DEFAULT_PROFILE.is_file())
 
+    def test_resolve_vault_follows_discovery_order(self):
+        explicit = self.dir / "explicit"
+        obsidian_cwd = self.dir / "obs"
+        (obsidian_cwd / ".obsidian").mkdir(parents=True)
+        plain_cwd = self.dir / "plain"
+        plain_cwd.mkdir()
+        from_env = self.dir / "env-vault"
+        from_cfg = self.dir / "cfg-vault"
+        cfg = self.dir / "config.yml"
+        cfg.write_text(f"vault: {from_cfg.as_posix()}\n", encoding="utf-8")
+
+        self.assertEqual(vault_profile.resolve_vault(explicit, obsidian_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), explicit)
+        self.assertEqual(vault_profile.resolve_vault(None, obsidian_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), obsidian_cwd)
+        self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), from_env)
+        self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {}, cfg), from_cfg)
+        self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {}, self.dir / "missing.yml"), plain_cwd)
+
+    def test_warn_root_files_defaults_by_profile_and_can_be_overridden(self):
+        self.assertTrue(parse_profile("profile: strict\nzones:\n  notes: notes\n").warn_root_files)
+        self.assertFalse(parse_profile("profile: light\nzones:\n  notes: Reference\n").warn_root_files)
+        self.assertFalse(parse_profile("profile: strict\nzones:\n  notes: notes\nchecks:\n  warn_root_files: false\n").warn_root_files)
+        self.assertTrue(parse_profile("profile: light\nzones:\n  notes: Reference\nchecks:\n  warn_root_files: true\n").warn_root_files)
+
 
 class TestExampleProfiles(unittest.TestCase):
     def test_every_profile_in_the_profiles_folder_loads(self):

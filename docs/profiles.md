@@ -12,8 +12,9 @@ An agent resolves the vault in this order and stops at the first match:
 3. `~/.config/vault-kit/config.yml` with `vault: <path>`.
 4. Ask once, and offer to record the answer.
 
-This is the discovery order of the existing `gtd-cabinet` skill, with a different variable name. The lint
-itself takes `--vault` (default: the working directory) and does not use steps 2 to 4 yet.
+This is the discovery order used by both agent skills and `tools/vault_profile.py` (`resolve_vault`), which
+`vault_lint.py` and `vault_index.py` call when `--vault` is omitted (falling back to the working directory when
+none of steps 1 to 3 match).
 
 ## Finding the profile
 
@@ -42,6 +43,7 @@ A small subset of YAML, read without any library:
 | `names` | `title`, `date-title` | `title` | Filename style. `date-title` also allows a leading `YYYY-MM-DD ` |
 | `checks.pre_commit_lint` | boolean | strict `true`, light `false` | Whether the pre-commit hook runs the lint: `tools/vault_gate.py run` reads it on every commit, so `false` makes the hook pass every commit. The lint itself always runs when called |
 | `checks.retrieval`, `checks.audit_days`, `checks.fact_check` | boolean, days or `null`, boolean | strict `true`, `null`, `true`; light off | Advisory checks. The lint reads `fact_check`; the index reads `fact_check` and `audit_days` (an audit line appears in its router only when `audit_days` is set) |
+| `checks.warn_root_files` | boolean | strict `true`, light `false` | Whether the lint warns on Markdown files sitting in the vault root. Turn off for legacy or hybrid vaults adopting zone folders incrementally |
 | `tags.vocabulary` | path or `null` | `null` | A file of allowed tags, for vaults that keep one. Not read yet |
 | `style_note` | stem or `null` | `null` | A note holding the writing rules agents must follow. Not read yet |
 | `allowlist` | path or `null` | `null` | A file of email domains and addresses the scanner never reports, relative to the vault. Added to the kit's allow file |

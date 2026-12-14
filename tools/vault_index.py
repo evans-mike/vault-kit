@@ -349,7 +349,7 @@ def build(root: Path, profile: "vault_profile.Profile", today: Optional[date] = 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("--vault", type=Path, default=Path.cwd(), help="the vault folder (default: the current directory)")
+    parser.add_argument("--vault", type=Path, default=None, help="the vault folder (default: resolved from cwd, VAULT_KIT_VAULT, or ~/.config/vault-kit/config.yml)")
     parser.add_argument("--profile", type=Path, help="the profile file (default: <vault>/.vault-kit.yml, else the strict example)")
     parser.add_argument("--today", type=vault_lint.iso_date, help="measure ages from this date (default: today)")
     parser.add_argument("--no-git", action="store_true", help="do not ask git which files changed since the last commit")
@@ -359,20 +359,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     for out in (sys.stdout, sys.stderr):
         if hasattr(out, "reconfigure"):
             out.reconfigure(encoding="utf-8", errors="replace", newline="\n")
-    if not args.vault.is_dir():
-        print(f"index: the vault folder {args.vault} does not exist", file=sys.stderr)
-        return 2
     try:
-        profile = vault_profile.load_profile(vault_profile.find_profile(args.vault, args.profile))
+        vault = vault_profile.resolve_vault(args.vault)
     except vault_profile.ProfileError as error:
         print(f"index: {error}", file=sys.stderr)
         return 2
-    indexes = build(args.vault, profile, args.today, not args.no_git)
+    if not vault.is_dir():
+        print(f"index: the vault folder {vault} does not exist", file=sys.stderr)
+        return 2
+    try:
+        profile = vault_profile.load_profile(vault_profile.find_profile(vault, args.profile))
+    except vault_profile.ProfileError as error:
+        print(f"index: {error}", file=sys.stderr)
+        return 2
+    indexes = build(vault, profile, args.today, not args.no_git)
     try:
         if args.dry_run:
             names = list(indexes)
         else:
-            names = write_indexes(args.vault, indexes, args.force)
+            names = write_indexes(vault, indexes, args.force)
     except BlockedError as error:
         print(f"index: {error}", file=sys.stderr)
         return 2
