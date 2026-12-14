@@ -233,10 +233,18 @@ class TestValidate(Case):
                                  "other/__pycache__/Free Name.md": "x\n"})
         r.make_plan(vault, STRICT, {OLD_A: "Free Name"})
 
-    def test_a_name_that_only_changes_case_or_nothing_is_reported_alone(self):
+    def test_a_name_that_changes_nothing_is_reported_alone(self):
         vault = self.make_vault({"notes/Abc.md": "x\n"})
-        self.assertEqual(self.problems(vault, {"Abc": "ABC"}), "Abc: the new name only changes case or nothing")
-        self.assertEqual(self.problems(vault, {"Abc": "Abc"}), "Abc: the new name only changes case or nothing")
+        self.assertEqual(self.problems(vault, {"Abc": "Abc"}), "Abc: the new name is the old name")
+
+    def test_a_case_only_change_is_a_valid_mapping(self):
+        vault = self.make_vault({"notes/Abc def.md": "x\n"})
+        plan = r.make_plan(vault, STRICT, {"Abc def": "Abc Def"})
+        self.assertEqual([m.target.name for m in plan.moves], ["Abc Def.md"])
+
+    def test_a_case_only_change_cannot_land_on_another_notes_name(self):
+        vault = self.make_vault({"notes/Abc def.md": "x\n", "notes/Abc Def Two.md": "x\n"})
+        self.assertIn("is already used by", self.problems(vault, {"Abc def": "Abc def two"}))
 
     def test_a_stem_in_two_note_folders_is_reported_for_the_old_name(self):
         vault = self.make_vault({f"topics/{OLD_A}.md": "x\n"})
@@ -1293,6 +1301,133 @@ class TestDisplay(Case):
         self.assertEqual(r.display(vault, vault / "notes" / "x.md"), "notes/x.md")
         outside = self.tmp / "elsewhere.md"
         self.assertEqual(r.display(vault, outside), str(outside))
+
+
+class TestShorthandAndCaseOnly(Case):
+    """One note renamed as `OLD NEW` with no mapping file, case-only renames, and links in code."""
+
+    def run_pair(self, vault, old, new, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = r.main([old, new, "--vault", str(vault), *extra])
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def small_vault(self):
+        return self.make_vault(files={
+            "notes/Alpha Note.md": "---\ntype: note\nsummary: Alpha.\ncreated: 2026-12-01\n---\n\nbody\n",
+            "notes/Beta Note.md": ("---\ntype: note\nsummary: Beta.\ncreated: 2026-12-01\nrelated: [Alpha Note]\n---\n\n"
+                                   "See [[Alpha Note]] and [[Alpha Note#Top]].\n"),
+        })
+
+    def test_old_and_new_on_the_command_line_is_a_dry_run_by_default(self):
+        vault = self.small_vault()
+        before = snapshot(vault)
+        code, out, _ = self.run_pair(vault, "Alpha Note", "Gamma Note")
+        self.assertEqual(code, 0)
+        self.assertIn("DRY RUN: 1 notes", out)
+        self.assertEqual(snapshot(vault), before)
+
+    def test_dry_run_flag_is_accepted_and_changes_nothing(self):
+        vault = self.small_vault()
+        before = snapshot(vault)
+        self.assertEqual(self.run_pair(vault, "Alpha Note", "Gamma Note", "--dry-run")[0], 0)
+        self.assertEqual(snapshot(vault), before)
+
+    def test_dry_run_and_apply_together_are_refused(self):
+        vault = self.small_vault()
+        before = snapshot(vault)
+        code, _, err = self.run_pair(vault, "Alpha Note", "Gamma Note", "--dry-run", "--apply")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot be combined", err)
+        self.assertEqual(snapshot(vault), before)
+
+    def test_apply_renames_the_file_and_rewrites_every_reference(self):
+        vault = self.small_vault()
+        code, out, err = self.run_pair(vault, "Alpha Note", "Gamma Note", "--apply", "--allow-dirty")
+        self.assertEqual(code, 0, err)
+        self.assertFalse((vault / "notes/Alpha Note.md").exists())
+        self.assertTrue((vault / "notes/Gamma Note.md").exists())
+        beta = (vault / "notes/Beta Note.md").read_text(encoding="utf-8")
+        self.assertIn("related: [Gamma Note]", beta)
+        self.assertIn("[[Gamma Note]] and [[Gamma Note#Top]]", beta)
+        self.assertEqual(vault_lint.lint_vault(vault, STRICT, None).errors, [])
+
+    def test_three_positional_arguments_are_refused(self):
+        vault = self.small_vault()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as stop:
+                r.main(["a", "b", "c", "--vault", str(vault)])
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("one old name and one new name", err.getvalue())
+
+    def test_the_pair_is_checked_like_a_mapping(self):
+        vault = self.small_vault()
+        for old, new, needle in (("Missing", "Gamma Note", "no such note"),
+                                 ("Alpha Note", "beta note", "is already used by"),
+                                 ("Alpha Note", "Bad:Name", "breaks a filename"),
+                                 ("Alpha Note", "Alpha Note", "is the old name")):
+            with self.subTest(old=old, new=new):
+                code, out, _ = self.run_pair(vault, old, new, "--apply", "--allow-dirty")
+                self.assertEqual(code, 1)
+                self.assertIn("INVALID mapping", out)
+                self.assertIn(needle, out)
+
+    def test_a_single_argument_is_still_a_mapping_file(self):
+        vault = self.small_vault()
+        code, out, _ = self.run_main(vault, {"Alpha Note": "Gamma Note"})
+        self.assertEqual(code, 0)
+        self.assertIn("DRY RUN: 1 notes", out)
+
+    def test_a_case_only_rename_applies_and_leaves_one_file(self):
+        vault = self.make_vault(files={
+            "notes/Alpha note.md": "---\ntype: note\nsummary: Alpha.\ncreated: 2026-12-01\n---\n\nbody\n",
+            "notes/Beta Note.md": "---\ntype: note\nsummary: Beta.\ncreated: 2026-12-01\n---\n\nSee [[Alpha note]].\n",
+        })
+        code, _, err = self.run_pair(vault, "Alpha note", "Alpha Note", "--apply", "--allow-dirty")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(p.name for p in (vault / "notes").iterdir()), ["Alpha Note.md", "Beta Note.md"])
+        self.assertIn("[[Alpha Note]]", (vault / "notes/Beta Note.md").read_text(encoding="utf-8"))
+
+    def test_links_in_code_are_left_alone(self):
+        text = ("Inline `[[Old Note]]` stays, ``a `[[Old Note]]` b`` too.\n"
+                "```md\n[[Old Note]]\n```\n"
+                "~~~\n[[Old Note]]\n~~~\n"
+                "Live [[Old Note]] changes, and `x` then [[Old Note|alias]] changes.\n")
+        new, count = r.rewrite_text(text, {"Old Note": "New Note"})
+        self.assertEqual(count, 2)
+        self.assertEqual(new, text.replace("Live [[Old Note]]", "Live [[New Note]]")
+                         .replace("[[Old Note|alias]]", "[[New Note|alias]]"))
+
+    def test_a_longer_fence_is_not_closed_by_a_shorter_one(self):
+        text = "````\n```\n[[Old Note]]\n```\n````\n[[Old Note]]\n"
+        new, count = r.rewrite_text(text, {"Old Note": "New Note"})
+        self.assertEqual((count, new), (1, "````\n```\n[[Old Note]]\n```\n````\n[[New Note]]\n"))
+
+    def test_an_unclosed_backtick_is_plain_text(self):
+        new, count = r.rewrite_text("a ` b [[Old Note]]\n", {"Old Note": "New Note"})
+        self.assertEqual((count, new), (1, "a ` b [[New Note]]\n"))
+
+    def test_related_entries_are_still_renamed_beside_code(self):
+        text = "---\nrelated: [Old Note]\n---\n```\nrelated: [Old Note]\n```\n"
+        new, count = r.rewrite_text(text, {"Old Note": "New Note"})
+        self.assertEqual(count, 1)
+        self.assertTrue(new.startswith("---\nrelated: [New Note]\n---\n"))
+
+    def test_a_related_line_after_a_closed_fence_is_renamed_again(self):
+        text = "```\nrelated: [Old Note]\n```\nrelated: [Old Note]\n"
+        new, count = r.rewrite_text(text, {"Old Note": "New Note"})
+        self.assertEqual((count, new), (1, "```\nrelated: [Old Note]\n```\nrelated: [New Note]\n"))
+
+    def test_inline_code_spans(self):
+        self.assertEqual(r.inline_code_spans("a `b` c"), [(2, 5)])
+        self.assertEqual(r.inline_code_spans("``a ` b`` `c`"), [(0, 9), (10, 13)])
+        self.assertEqual(r.inline_code_spans("a ` b"), [])
+        self.assertEqual(r.inline_code_spans("`a``b` `c"), [(0, 6)])
+        self.assertEqual(r.inline_code_spans("no code"), [])
 
 
 if __name__ == "__main__":

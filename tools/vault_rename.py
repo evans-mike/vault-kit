@@ -2,8 +2,10 @@
 
     python tools/vault_rename.py MAPPING.json [--vault PATH] [--profile FILE] [--apply] [--allow-dirty]
                                  [--record FILE] [--list FILE]
+    python tools/vault_rename.py "Old Name" "New Name" [--vault PATH] [--apply] ...   (one note, no file)
 
-MAPPING.json is `{"old name": "new name"}`, both without `.md`. A dry run is the default: it changes nothing,
+MAPPING.json is `{"old name": "new name"}`, both without `.md`. A dry run is the default (`--dry-run` is accepted
+and means the same; a run that renames needs `--apply`): it changes nothing,
 counts the references, lists hazards and prints every path it would change. Exit 0 when the mapping is fine
 (and, with `--apply`, done), 1 when the mapping is invalid or a hazard refuses it, 2 when the tool could not
 run (bad profile, no vault, an unreadable mapping, uncommitted changes, a journal for a different mapping).
@@ -14,13 +16,15 @@ run (bad profile, no vault, an unreadable mapping, uncommitted changes, a journa
   Folders that start with `.` or `_`, `node_modules`, `__pycache__`, files that are not Markdown and generated
   index files (carrying the `vault_index.py` stamp) are never touched.
 - A new name must pass `vault_lint.name_problems` (the lint's name rule; an inbox note is held to the filed
-  rule too), be unused by any `.md` in the vault in any letter case, and differ from its old name by more than
-  case. A new name that is also an old name (a chain A to B, B to C, or a swap), a duplicate new name and an old
+  rule too), be unused by any `.md` in the vault in any letter case (apart from the note being renamed, so a
+  case-only change such as `Alpha note` to `Alpha Note` is allowed), and differ from its old name. A new name that
+  is also an old name (a chain A to B, B to C, or a swap), a duplicate new name and an old
   name with no note are refused. `INVALID mapping` then prints one line per problem and nothing changes.
 - A link is matched as a whole target, the text between `[[` and the first `|`, `#`, `^` or `]]`: `[[Name]]`,
   `[[Name|alias]]`, `[[Name#Heading]]`, `[[Name^block]]`, `![[Name]]`, `[[folder/Name]]` and `[[Name.md]]` are
   renamed, `[[Name Longer]]` is not. A `related:` entry (inline or block list) is renamed when it is the whole
-  name. An old name with a hyphen is also rewritten elsewhere as a whole word, unless a file extension other than
+  name. A link inside a fenced code block or an inline code span is an example, not a link, and is left alone.
+  An old name with a hyphen is also rewritten elsewhere as a whole word, unless a file extension other than
   `.md` follows it or it sits inside a longer note name. A name with no hyphen is rewritten only inside `[[...]]`
   and on `related:` lines, so prose that uses the word is left alone.
 - HAZARD: a Markdown link `](old.md)` to a renamed note. A new name with spaces breaks it, and a name with no
@@ -193,8 +197,8 @@ def validate(vault: Path, profile: vault_profile.Profile, mapping: Dict[str, str
             problems.append(f"{old}: no such note")
         elif len(by_stem[old]) > 1:
             problems.append(f"{old}: the name is used by {', '.join(n.rel for n in by_stem[old])}")
-        if new.lower() == old.lower():
-            problems.append(f"{old}: the new name only changes case or nothing")
+        if new == old:
+            problems.append(f"{old}: the new name is the old name")
         problems += [f"{old}: {message} ({new!r})" for level, message in vault_lint.name_problems(new, profile, "notes")
                      if level == ERROR]
         owner = taken.get(new.lower())
@@ -219,8 +223,44 @@ def swap_target(core: str, mapping: Dict[str, str]) -> Optional[str]:
     return "/".join(parts) if changed else None
 
 
+def inline_code_spans(line: str) -> List[Tuple[int, int]]:
+    """The (start, end) of each inline code span on a line: a run of backticks up to the next run of the same length.
+
+    A run with no matching closing run is plain text, as in Markdown.
+    """
+    spans, i, n = [], 0, len(line)
+    while i < n:
+        if line[i] != "`":
+            i += 1
+            continue
+        j = i
+        while j < n and line[j] == "`":
+            j += 1
+        width, k, close = j - i, j, -1
+        while k < n and close < 0:
+            if line[k] != "`":
+                k += 1
+                continue
+            m = k
+            while m < n and line[m] == "`":
+                m += 1
+            if m - k == width:
+                close = m
+            k = m
+        if close < 0:
+            i = j
+        else:
+            spans.append((i, close))
+            i = close
+    return spans
+
+
 def rewrite_link_targets(text: str, mapping: Dict[str, str]) -> Tuple[str, int]:
-    """Renames whole `[[target]]`s: the text up to the first `|`, `#`, `^` or `]]`, as a name, `folder/name` or `name.md`."""
+    """Renames whole `[[target]]`s: the text up to the first `|`, `#`, `^` or `]]`, as a name, `folder/name` or `name.md`.
+
+    A link inside a fenced code block or an inline code span is an example, not a link (the lint skips it too),
+    so it is left alone.
+    """
     count = 0
 
     def fix(match: "re.Match[str]") -> str:
@@ -233,7 +273,27 @@ def rewrite_link_targets(text: str, mapping: Dict[str, str]) -> Tuple[str, int]:
         count += 1
         return match.group(1) + raw.replace(core, new, 1)
 
-    return WIKI_TARGET.sub(fix, text), count
+    out: List[str] = []
+    fence: Optional[Tuple[str, int]] = None
+    for line in LINE.findall(text):
+        if fence:
+            stripped = line.strip()
+            if len(stripped) >= fence[1] and not stripped.strip(fence[0]):
+                fence = None
+            out.append(line)
+            continue
+        fence = vault_lint._fence(line.rstrip("\r\n"))
+        if fence or "[[" not in line:
+            out.append(line)
+            continue
+        pieces, last = [], 0
+        for start, end in inline_code_spans(line):
+            pieces.append(WIKI_TARGET.sub(fix, line[last:start]))
+            pieces.append(line[start:end])
+            last = end
+        pieces.append(WIKI_TARGET.sub(fix, line[last:]))
+        out.append("".join(pieces))
+    return "".join(out), count
 
 
 def longer_known(mapping: Dict[str, str], known: Iterable[str]) -> Dict[str, List[str]]:
@@ -279,10 +339,19 @@ def _rewrite_lines(text: str, mapping: Dict[str, str],
                    bare: Optional[Callable[[str], Tuple[str, int]]]) -> Tuple[str, int]:
     """Renames whole `related:` entries, inline (`[a, b]`) or as a block list, and passes other lines to `bare`."""
     out, count, block = [], 0, False
+    fence: Optional[Tuple[str, int]] = None
     for line in LINE.findall(text):
         body = line.rstrip("\r\n")
         ending = line[len(body):]
-        match = RELATED.match(body)
+        if fence:
+            stripped = body.strip()
+            if len(stripped) >= fence[1] and not stripped.strip(fence[0]):
+                fence = None
+            in_code = True
+        else:
+            fence = vault_lint._fence(body)
+            in_code = fence is not None
+        match = None if in_code else RELATED.match(body)
         if match:
             tally = [0]
 
@@ -601,14 +670,20 @@ def _write_list(report: Report, args: argparse.Namespace, profile: vault_profile
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("mapping", type=Path, help='a JSON file of {"old name": "new name"}, both without .md')
+    parser.add_argument("mapping", nargs="+", metavar="MAPPING.json | OLD NEW",
+                        help='a JSON file of {"old name": "new name"}, or one old name and one new name, all without .md')
     parser.add_argument("--vault", type=Path, default=Path.cwd(), help="the vault folder (default: the current directory)")
     parser.add_argument("--profile", type=Path, help="the profile file (default: <vault>/.vault-kit.yml, else the strict example)")
     parser.add_argument("--apply", action="store_true", help="rename and rewrite (the default is a dry run)")
+    parser.add_argument("--dry-run", action="store_true", help="accepted for habit: a dry run is already the default")
     parser.add_argument("--allow-dirty", action="store_true", help="rewrite files even with uncommitted changes")
     parser.add_argument("--record", type=Path, help="write the old-to-new map here after a successful apply")
     parser.add_argument("--list", type=Path, help="write the vault-relative paths touched, for git add --pathspec-from-file")
     args = parser.parse_args(argv)
+    if len(args.mapping) > 2:
+        parser.error("give a mapping file, or one old name and one new name")
+    if args.dry_run and args.apply:
+        parser.error("--dry-run and --apply cannot be combined")
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")
@@ -617,7 +692,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         profile = vault_profile.load_profile(vault_profile.find_profile(args.vault, args.profile))
-        mapping = load_mapping(args.mapping)
+        mapping = load_mapping(Path(args.mapping[0])) if len(args.mapping) == 1 else {args.mapping[0]: args.mapping[1]}
         report = apply(args.vault, profile, mapping, args.allow_dirty) if args.apply else plan(args.vault, profile, mapping)
     except vault_profile.ProfileError as error:
         print(f"rename: {error}", file=sys.stderr)
