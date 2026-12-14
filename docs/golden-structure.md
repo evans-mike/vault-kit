@@ -48,3 +48,18 @@ uses `_hubs/` for hub notes. Generated indexes are git-ignored.
 - **One hard gate:** a git pre-commit lint. It works under any agent tool, because it is a git hook. It protects commits only, not uncommitted edits.
 - **Advisory checks:** a retrieval check (do the summaries carry the words a question would use), a periodic audit (merge overlap), and a fresh-agent fact-check that stamps a `fact_checked` date.
 - **A write guard** scans an agent's write before it lands. It exists only where the tool has hooks.
+
+## Generated indexes
+
+`python tools/vault_index.py` writes a router, `index.md`, and one `index-<kind>.md` per kind of note. They are
+what an agent reads first, so a question is answered from summaries before any note is opened.
+
+- **Router:** counts, then what needs attention (the inbox, files changed since the last commit, lint problems,
+  notes past their freshness window or due for review, old or missing fact checks, an overdue audit), then a table
+  of the kind indexes, then the lint's problems. Each line appears only when it applies.
+- **Kind index:** one table per kind (`note`, `meeting`, `source`, `topic`, `system`, `sop`, and `archive` with a
+  type column), newest first: the note, its summary and its date (`verified`, else `created`).
+- **Never edited by hand and git-ignored** (`index.md` and `index-*.md` in the vault's `.gitignore`). Each file
+  opens with a stamp, and the tool never overwrites or deletes a file without it: a hand-written `index.md`
+  stops the run with an error until you move it or pass `--force`.
+- It reads the vault the way the lint does, so the guidance zone is not indexed yet.

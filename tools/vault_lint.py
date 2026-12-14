@@ -793,7 +793,7 @@ def export_index(vault: Path, target: Path) -> Path:
     return Path(target) / prefix if prefix else Path(target)
 
 
-def _iso_date(text: str) -> date:
+def iso_date(text: str) -> date:
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         raise argparse.ArgumentTypeError(f"{text!r} is not a YYYY-MM-DD date")
     try:
@@ -807,7 +807,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--vault", type=Path, default=Path.cwd(), help="the vault folder (default: the current directory)")
     parser.add_argument("--profile", type=Path, help="the profile file (default: <vault>/.vault-kit.yml, else the strict example)")
     parser.add_argument("--staged", action="store_true", help="lint the staged files (the git index), not the working tree")
-    parser.add_argument("--today", type=_iso_date, help="measure freshness from this date (default: today)")
+    parser.add_argument("--today", type=iso_date, help="measure freshness from this date (default: today)")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
