@@ -14,7 +14,7 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 |---|---|---|
 | 1. Layout | Zones: inbox, notes, archive, and optional topics, systems, SOPs and guidance | [docs/golden-structure.md](docs/golden-structure.md) |
 | 2. Note contract | Required fields, plain Title Case names, `[[stem]]` links, one-sentence summaries | [docs/note-contract.md](docs/note-contract.md) |
-| 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (partly built) |
+| 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (the lint is built; the hook and advisory checks are not) |
 | 4. Agent surface | Skills and a helper agent for Claude Code and Antigravity; hooks where the tool has them | `skills/` (planned) |
 | 5. Profile | Per vault: path, layout mode, zones, light or strict | [docs/profiles.md](docs/profiles.md), `profiles/` |
 
@@ -22,6 +22,8 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 
 - `tools/leak_scan.py`: scans a commit for terms you must keep out, credentials and personal data. It runs as this repository's own pre-commit hook.
 - `tools/vault_sensitive.py`: the scanner behind it, with 21 tests.
+- `tools/vault_profile.py`: reads and validates a vault profile (`.vault-kit.yml`) with a small built-in YAML-subset reader and no PyYAML. Resolves the zone map. 68 tests.
+- `tools/vault_lint.py`: the frontmatter lint. Read-only; checks required fields, types against zones, dates, summaries, names, `[[links]]`, freshness and secrets, from the profile. `python tools/vault_lint.py [--vault PATH] [--profile FILE] [--staged]` exits 1 on any error. `load_notes(root, profile)` is the reader later tools (indexes, audit, retrieval check) will share. 181 tests.
 
 ## Before your first commit
 

@@ -1,4 +1,4 @@
-# Strict profile: a knowledge base with a lint. Draft schema (see docs/profiles.md).
+# Strict profile: a knowledge base with a lint. See docs/profiles.md.
 profile: strict
 layout: folders
 zones:

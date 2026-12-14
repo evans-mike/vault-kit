@@ -1,5 +1,5 @@
 # An example per-vault profile: a strict vault for an architect who also keeps formal documents.
-# Copy it to <vault>/.vault-kit.yml. Draft schema (see docs/profiles.md).
+# Copy it to <vault>/.vault-kit.yml. See docs/profiles.md.
 profile: strict
 layout: folders
 zones:
@@ -12,7 +12,7 @@ zones:
   guidance: guidance
 fields:
   required: [type, summary, created]
-names: title
+names: date-title    # dated meeting notes are named `2026-10-01 Title`
 checks:
   pre_commit_lint: true
   retrieval: true

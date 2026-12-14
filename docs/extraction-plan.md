@@ -9,7 +9,8 @@ to one person or organization, gets its tests, and lands in its own commit. Noth
 |---|---|---|---|
 | 1 | Credential and personal-data scanner, with tests | Docstring and test addresses neutralized; the organization's allow file replaced by an example file | Done (21 tests) |
 | 2 | Leak scan and this repository's pre-commit hook | New; deny list kept outside the repository | Done (21 tests; 7 deliberate breaks caught) |
-| 3 | Frontmatter lint and generated indexes | Zones and types read from the profile; document types moved to the guidance add-on | Not started |
+| 3a | Frontmatter lint | Written new, smaller: zones, types and required fields read from the profile, with a YAML-subset profile loader; the lint's duplicate secret rules replaced by the shared scanner; guidance-document rules left out (a guidance zone gets one warning) | Done (249 tests: 68 profile, 181 lint; 79 deliberate breaks caught, 1 equivalent) |
+| 3b | Generated indexes | Router and per-kind indexes, and the "edited since" and "last audit" lines; reads notes through `load_notes` | Not started |
 | 4 | Pre-commit lint gate (a git hook) | Generic already; port its tests | Not started |
 | 5 | Rename tools (notes, documents) | Whole-link rewriting is generic; scrub examples | Not started |
 | 6 | Retrieval check | Ship the tool and a small sample question set, never the author's questions | Not started |

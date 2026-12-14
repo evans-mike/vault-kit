@@ -1,4 +1,4 @@
-# Light profile: a reference cabinet. No lint, no gate. Draft schema (see docs/profiles.md).
+# Light profile: a reference cabinet. No pre-commit gate. See docs/profiles.md.
 profile: light
 layout: folders
 zones:

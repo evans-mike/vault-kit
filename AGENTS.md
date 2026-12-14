@@ -13,7 +13,7 @@ If the hook refuses a commit, fix the file. Never use `--no-verify`, and never l
 ## Layout
 
 - `docs/`: the structure, the note contract, the profile schema and the extraction plan.
-- `profiles/`: example profiles (draft schema; no tool reads them yet).
+- `profiles/`: example profiles, read and validated by `tools/vault_profile.py` (see `docs/profiles.md`).
 - `templates/`: note templates.
 - `tools/`: scripts and their tests. Each script has a test file beside it.
 - `skills/`: agent skills, once extracted (see `docs/extraction-plan.md`).
