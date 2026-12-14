@@ -45,7 +45,7 @@ uses `_hubs/` for hub notes. Generated indexes are git-ignored.
 
 ## Checks
 
-- **One hard gate:** a git pre-commit lint. It works under any agent tool, because it is a git hook. It protects commits only, not uncommitted edits.
+- **One hard gate:** a git pre-commit lint. It works under any agent tool, because it is a git hook. It protects commits only, not uncommitted edits. `python tools/vault_gate.py install --vault PATH` writes it into the vault's repository; the profile's `checks.pre_commit_lint` turns it on or off with no reinstall. It lints the staged files, so what is committed is what was checked, and it refuses (rather than pass) when it cannot run.
 - **Advisory checks:** a retrieval check (do the summaries carry the words a question would use), a periodic audit (merge overlap), and a fresh-agent fact-check that stamps a `fact_checked` date.
 - **A write guard** scans an agent's write before it lands. It exists only where the tool has hooks.
 

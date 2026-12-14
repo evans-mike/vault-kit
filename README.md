@@ -14,7 +14,7 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 |---|---|---|
 | 1. Layout | Zones: inbox, notes, archive, and optional topics, systems, SOPs and guidance | [docs/golden-structure.md](docs/golden-structure.md) |
 | 2. Note contract | Required fields, plain Title Case names, `[[stem]]` links, one-sentence summaries | [docs/note-contract.md](docs/note-contract.md) |
-| 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (the lint and indexes are built; the hook and advisory checks are not) |
+| 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (the lint, indexes and gate are built; the advisory checks are not) |
 | 4. Agent surface | Skills and a helper agent for Claude Code and Antigravity; hooks where the tool has them | `skills/` (planned) |
 | 5. Profile | Per vault: path, layout mode, zones, light or strict | [docs/profiles.md](docs/profiles.md), `profiles/` |
 
@@ -25,6 +25,7 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 - `tools/vault_profile.py`: reads and validates a vault profile (`.vault-kit.yml`) with a small built-in YAML-subset reader and no PyYAML. Resolves the zone map. 68 tests.
 - `tools/vault_lint.py`: the frontmatter lint. Read-only; checks required fields, types against zones, dates, summaries, names, `[[links]]`, freshness and secrets, from the profile. `python tools/vault_lint.py [--vault PATH] [--profile FILE] [--staged]` exits 1 on any error. `load_notes(root, profile)` is the reader the other tools share. 181 tests.
 - `tools/vault_index.py`: writes the generated router `index.md` (what needs attention, plus the lint's problems) and one `index-<kind>.md` per kind of note, from the same reader and lint. It never overwrites an index file it did not write. `python tools/vault_index.py [--vault PATH] [--profile FILE] [--no-git] [--dry-run] [--force]`. 102 tests.
+- `tools/vault_gate.py`: the commit gate for a vault. `install` writes a git pre-commit hook that lints the staged files and refuses a commit with an error; `uninstall` removes it; `run` is what the hook calls. The profile's `checks.pre_commit_lint` switches it on or off, and it refuses rather than pass when it cannot run. It is a different hook from this repository's own `.githooks/pre-commit` (the leak scan), and it holds this machine's paths, so it is never committed. `python tools/vault_gate.py install --vault PATH [--profile FILE] [--force]`.
 
 ## Before your first commit
 

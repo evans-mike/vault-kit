@@ -40,7 +40,7 @@ A small subset of YAML, read without any library:
 | `zones` | role: folder name, or `null` | required | Maps each zone role to a folder, or turns it off. A role left out is off |
 | `fields.required` | list | light: `type`, `created`; strict: plus `summary` | Frontmatter every note needs. Must include `type` and `created` |
 | `names` | `title`, `date-title` | `title` | Filename style. `date-title` also allows a leading `YYYY-MM-DD ` |
-| `checks.pre_commit_lint` | boolean | strict `true`, light `false` | Whether the pre-commit hook runs the lint (the lint itself always runs when called) |
+| `checks.pre_commit_lint` | boolean | strict `true`, light `false` | Whether the pre-commit hook runs the lint: `tools/vault_gate.py run` reads it on every commit, so `false` makes the hook pass every commit. The lint itself always runs when called |
 | `checks.retrieval`, `checks.audit_days`, `checks.fact_check` | boolean, days or `null`, boolean | strict `true`, `null`, `true`; light off | Advisory checks. The lint reads `fact_check`; the index reads `fact_check` and `audit_days` (an audit line appears in its router only when `audit_days` is set) |
 | `tags.vocabulary` | path or `null` | `null` | A file of allowed tags, for vaults that keep one. Not read yet |
 | `style_note` | stem or `null` | `null` | A note holding the writing rules agents must follow. Not read yet |
