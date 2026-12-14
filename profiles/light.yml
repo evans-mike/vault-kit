@@ -1,0 +1,24 @@
+# Light profile: a reference cabinet. No lint, no gate. Draft schema (see docs/profiles.md).
+profile: light
+layout: folders
+zones:
+  inbox: Inbox
+  notes: Reference
+  someday: Someday
+  archive: Archive
+  topics: null
+  systems: null
+  sop: null
+  guidance: null
+fields:
+  required: [type, created]
+names: title
+checks:
+  pre_commit_lint: false
+  retrieval: false
+  audit_days: null
+  fact_check: false
+tags:
+  vocabulary: null
+style_note: null
+allowlist: null

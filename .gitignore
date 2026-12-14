@@ -1,0 +1,10 @@
+# Local overrides: these name what the repository must not contain
+tools/allow.txt
+deny.txt
+*.local.yml
+.vault-kit.local/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

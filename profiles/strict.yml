@@ -1,0 +1,24 @@
+# Strict profile: a knowledge base with a lint. Draft schema (see docs/profiles.md).
+profile: strict
+layout: folders
+zones:
+  inbox: inbox
+  notes: notes
+  archive: archive
+  someday: null
+  topics: null      # create when a subject needs a hub
+  systems: null     # create when first needed
+  sop: null         # create when first needed
+  guidance: null    # architects only: formal documents
+fields:
+  required: [type, summary, created]
+names: title
+checks:
+  pre_commit_lint: true
+  retrieval: true
+  audit_days: 30
+  fact_check: true
+tags:
+  vocabulary: null
+style_note: null
+allowlist: null

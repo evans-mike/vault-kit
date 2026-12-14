@@ -1,0 +1,12 @@
+# Example deny list for tools/leak_scan.py. Copy it to ~/.config/vault-kit/deny.txt (never into this
+# repository) and replace the examples with the names and patterns of what you must keep out.
+# Plain lines match as a case-insensitive substring. "re:" lines are regular expressions.
+
+# An employer or client name
+examplecorp
+# An internal system, as a whole word
+re:\binternal-system\b
+# A ticket key
+re:\b[A-Z]{2,6}-\d{3,5}\b
+# Your username in a local path
+re:/users/yourname

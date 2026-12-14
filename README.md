@@ -1,0 +1,38 @@
+# vault-kit
+
+A portable "file cabinet" for Obsidian vaults, with the checks and agent skills that keep it trustworthy.
+
+**Status: skeleton, 2026-12-14.** The name is provisional, nothing here installs yet, there is no remote,
+and no license is chosen. Read [docs/extraction-plan.md](docs/extraction-plan.md) for what exists and what does not.
+
+## What it is
+
+One layout, one note contract, a few checks and a set of agent skills, set for each vault by a small profile file.
+The same kit serves a strict architecture vault, a work journal and a plain personal cabinet.
+
+| Layer | Holds | Where |
+|---|---|---|
+| 1. Layout | Zones: inbox, notes, archive, and optional topics, systems, SOPs and guidance | [docs/golden-structure.md](docs/golden-structure.md) |
+| 2. Note contract | Required fields, plain Title Case names, `[[stem]]` links, one-sentence summaries | [docs/note-contract.md](docs/note-contract.md) |
+| 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (partly built) |
+| 4. Agent surface | Skills and a helper agent for Claude Code and Antigravity; hooks where the tool has them | `skills/` (planned) |
+| 5. Profile | Per vault: path, layout mode, zones, light or strict | [docs/profiles.md](docs/profiles.md), `profiles/` |
+
+## What is built
+
+- `tools/leak_scan.py`: scans a commit for terms you must keep out, credentials and personal data. It runs as this repository's own pre-commit hook.
+- `tools/vault_sensitive.py`: the scanner behind it, with 21 tests.
+
+## Before your first commit
+
+This repository is meant to be shared, so a leak cannot be recalled. Set up the scan once:
+
+1. Enable the hook: `git config core.hooksPath .githooks`
+2. Make a deny list **outside** the repository: copy `tools/deny.example.txt` to `~/.config/vault-kit/deny.txt` and replace the examples with the names and patterns you must keep out.
+3. With nothing to hide, set `VAULT_KIT_NO_DENYLIST=1` and only the credential and personal-data scan runs.
+
+The hook refuses to run without a deny list rather than pass silently. Never bypass it with `--no-verify`.
+
+## Tests
+
+`python -m unittest discover -s tools -p "test_*.py"`

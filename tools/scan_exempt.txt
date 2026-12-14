@@ -1,0 +1,5 @@
+# Paths exempt from the credential and personal-data scanner in tools/leak_scan.py.
+# The deny list still applies to every file here. One exact repository path per line.
+# Add a path only when the file must contain a deliberate fake secret, and say why.
+tools/vault_sensitive.py          # the scanner's own patterns and examples
+tools/test_vault_sensitive.py     # fixtures: fake tokens, keys, card and SSN numbers, email addresses

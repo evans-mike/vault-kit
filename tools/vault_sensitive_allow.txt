@@ -1,0 +1,9 @@
+# Email addresses and domains the scanner never reports. One per line.
+# "@domain" allows that domain and its subdomains; a full address allows only itself.
+# Keep this to example domains and public infrastructure hosts. Your own organization's
+# domains belong in a local override (see tools/leak_scan.py), not in this tracked file.
+@example.com
+@example.org
+@users.noreply.github.com
+@github.com
+@dev.azure.com

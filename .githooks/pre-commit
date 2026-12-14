@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Scans what this commit would add for deny-list terms, credentials and personal data.
+# Git runs it from the repository root. Enable it once per clone:
+#   git config core.hooksPath .githooks
+# Never bypass it with --no-verify: a leak in a published repository cannot be recalled.
+
+for interpreter in python "py -3" python3; do
+  $interpreter tools/leak_scan.py --staged
+  status=$?
+  case "$status" in 49|103|127) continue ;; esac
+  exit "$status"
+done
+echo "pre-commit: no Python found, so the leak scan could not run. Commit refused." >&2
+exit 1

@@ -1,0 +1,24 @@
+# An example per-vault profile: a strict vault for an architect who also keeps formal documents.
+# Copy it to <vault>/.vault-kit.yml. Draft schema (see docs/profiles.md).
+profile: strict
+layout: folders
+zones:
+  inbox: inbox
+  notes: notes
+  archive: archive
+  topics: topics
+  systems: systems
+  sop: sop
+  guidance: guidance
+fields:
+  required: [type, summary, created]
+names: title
+checks:
+  pre_commit_lint: true
+  retrieval: true
+  audit_days: 30
+  fact_check: true
+tags:
+  vocabulary: null
+style_note: Writing Style
+allowlist: null
