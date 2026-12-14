@@ -15,10 +15,10 @@ to one person or organization, gets its tests, and lands in its own commit. Noth
 | 5 | Rename tools (notes, documents) | Whole-link rewriting is generic; scrub examples | Not started |
 | 6 | Retrieval check | Ship the tool and a small sample question set, never the author's questions | Not started |
 | 7 | Audit tool | Scrub zone names; read them from the profile | Not started |
-| 8 | Skills: file-cabinet, fact-check, audit, briefing | Vault path from the profile; remove organization and project names | Not started |
+| 8 | Skills: file-cabinet, fact-check, audit, briefing | Vault path from the profile; remove organization and project names | In progress (`file-cabinet` built; `fact-check`, `audit`, `briefing` not started) |
 | 9 | Agent hooks: session briefing and write guard | Vault path from the profile; Claude Code only | Not started |
 | 10 | Guidance add-on: document templates and the doc skill | Remove organization-specific publishing and ids | Not started |
-| 11 | Reconcile with `gtd-cabinet` | One contract, a light and a strict profile; the skills stay separate until the contract is stable | Not started |
+| 11 | Reconcile with `gtd-cabinet` | One contract, a light and a strict profile; `gtd-cabinet` workflows folded into `skills/file-cabinet/SKILL.md` | Done |
 
 ## Stays out for good
 
