@@ -1,0 +1,3 @@
+`<kit>/tools/check_mermaid.mjs` parses every Mermaid block in the Markdown files you give it with the real Mermaid 11 parser, and names each block that would show "Parse error". Run `node <kit>/tools/check_mermaid.mjs <file.md> [more.md ...]`; it is read-only and exits 1 on any failure.
+It needs node 18 or newer and the `mermaid` and `jsdom` npm packages, which it does not install: it looks in `VAULT_KIT_MERMAID_HOME`, then `~/.cache/vault-kit/mermaid-check`, and exits 2 with the install steps if neither holds `node_modules/mermaid`.
+Without those packages the script cannot run; the fallback is to open the note in the viewer and look for a "Parse error" box.

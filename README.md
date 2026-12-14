@@ -15,7 +15,7 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 | 1. Layout | Zones: inbox, notes, archive, and optional topics, systems, SOPs and guidance | [docs/golden-structure.md](docs/golden-structure.md) |
 | 2. Note contract | Required fields, plain Title Case names, `[[stem]]` links, one-sentence summaries | [docs/note-contract.md](docs/note-contract.md) |
 | 3. Checks | One hard gate (a git pre-commit lint) and advisory checks (retrieval, audit, fact-check) | `tools/` (the lint, indexes and gate are built; the advisory checks are not) |
-| 4. Agent surface | Skills and a helper agent for Claude Code and Antigravity; hooks where the tool has them | `skills/` (planned) |
+| 4. Agent surface | Skills and a helper agent for Claude Code and Antigravity; hooks where the tool has them | [skills/](skills/README.md): four extracted, the audit skill waits for its tool |
 | 5. Profile | Per vault: path, layout mode, zones, light or strict | [docs/profiles.md](docs/profiles.md), `profiles/` |
 
 ## What is built
@@ -27,6 +27,7 @@ The same kit serves a strict architecture vault, a work journal and a plain pers
 - `tools/vault_index.py`: writes the generated router `index.md` (what needs attention, plus the lint's problems) and one `index-<kind>.md` per kind of note, from the same reader and lint. It never overwrites an index file it did not write. `python tools/vault_index.py [--vault PATH] [--profile FILE] [--no-git] [--dry-run] [--force]`. 102 tests.
 - `tools/vault_gate.py`: the commit gate for a vault. `install` writes a git pre-commit hook that lints the staged files and refuses a commit with an error; `uninstall` removes it; `run` is what the hook calls. The profile's `checks.pre_commit_lint` switches it on or off, and it refuses rather than pass when it cannot run. It is a different hook from this repository's own `.githooks/pre-commit` (the leak scan), and it holds this machine's paths, so it is never committed. `python tools/vault_gate.py install --vault PATH [--profile FILE] [--force]`.
 - `tools/vault_rename.py`: renames notes and rewrites every `[[link]]`, embed and `related:` entry that names them, in the zones the profile turns on (guidance files are rewritten, never renamed). A dry run is the default; `--apply` refuses uncommitted changes, journals its work so a rerun finishes after a crash, and never stages anything. `python tools/vault_rename.py MAPPING.json [--vault PATH] [--profile FILE] [--apply] [--allow-dirty] [--record FILE] [--list FILE]`. 151 tests.
+- `skills/`: `make-note`, `vault-fact-check`, `where-was-i` and `drawing-mermaid-diagrams`, each a `SKILL.md` that finds the vault from the profile and the kit from `VAULT_KIT_HOME`. `tools/check_mermaid.mjs` validates diagrams (needs node and the mermaid package; it installs nothing). `python tools/check_skills.py` checks every skill's frontmatter, size, absolute paths and `<kit>/tools/` references. 28 tests.
 
 ## Before your first commit
 
