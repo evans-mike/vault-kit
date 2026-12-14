@@ -18,6 +18,7 @@ checks:
   retrieval: true
   audit_days: 30
   fact_check: true
+  warn_root_files: true
 tags:
   vocabulary: null
 style_note: null

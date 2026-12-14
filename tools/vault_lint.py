@@ -418,11 +418,12 @@ def structure_findings(root: Path, profile: "vault_profile.Profile") -> List[Fin
     """Findings about the vault's shape rather than one note: stray root files, deep folders, skipped zones."""
     root = Path(root)
     out: List[Finding] = []
-    for entry in _entries(root):
-        lowered = entry.name.lower()
-        if (lowered.endswith(".md") and entry.is_file() and not lowered.startswith("index")
-                and lowered not in ROOT_OK and not _skipped(entry.name)):
-            out.append(Finding(WARN, entry.name, "a Markdown file in the vault root is not linted: file it in a zone"))
+    if profile.warn_root_files:
+        for entry in _entries(root):
+            lowered = entry.name.lower()
+            if (lowered.endswith(".md") and entry.is_file() and not lowered.startswith("index")
+                    and lowered not in ROOT_OK and not _skipped(entry.name)):
+                out.append(Finding(WARN, entry.name, "a Markdown file in the vault root is not linted: file it in a zone"))
     for role, folder in profile.enabled_zones().items():
         base = root / folder
         if role == "guidance":
@@ -810,7 +811,7 @@ def iso_date(text: str) -> date:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("--vault", type=Path, default=Path.cwd(), help="the vault folder (default: the current directory)")
+    parser.add_argument("--vault", type=Path, default=None, help="the vault folder (default: resolved from cwd, VAULT_KIT_VAULT, or ~/.config/vault-kit/config.yml)")
     parser.add_argument("--profile", type=Path, help="the profile file (default: <vault>/.vault-kit.yml, else the strict example)")
     parser.add_argument("--staged", action="store_true", help="lint the staged files (the git index), not the working tree")
     parser.add_argument("--today", type=iso_date, help="measure freshness from this date (default: today)")
@@ -818,16 +819,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")
-    if not args.vault.is_dir():
-        print(f"lint: the vault folder {args.vault} does not exist", file=sys.stderr)
+    try:
+        vault = vault_profile.resolve_vault(args.vault)
+    except vault_profile.ProfileError as error:
+        print(f"lint: {error}", file=sys.stderr)
+        return 2
+    if not vault.is_dir():
+        print(f"lint: the vault folder {vault} does not exist", file=sys.stderr)
         return 2
     try:
-        profile = vault_profile.load_profile(vault_profile.find_profile(args.vault, args.profile))
+        profile = vault_profile.load_profile(vault_profile.find_profile(vault, args.profile))
         if args.staged:
             with tempfile.TemporaryDirectory() as scratch:
-                result = lint_vault(export_index(args.vault, Path(scratch)), profile, args.today)
+                result = lint_vault(export_index(vault, Path(scratch)), profile, args.today)
         else:
-            result = lint_vault(args.vault, profile, args.today)
+            result = lint_vault(vault, profile, args.today)
     except vault_profile.ProfileError as error:
         print(f"lint: {error}", file=sys.stderr)
         return 2

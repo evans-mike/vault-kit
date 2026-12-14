@@ -1339,5 +1339,17 @@ class TestPerformance(CliCase):
         self.assertEqual(len(result.notes), 1)
 
 
+class TestWarnRootFiles(VaultCase):
+    def test_light_profile_skips_root_markdown_warnings_by_default(self):
+        self.put("Legacy Note.md", "# Old note\n")
+        self.assertClean(self.lint(LIGHT))
+
+    def test_strict_profile_warns_on_root_markdown_files_unless_disabled(self):
+        self.put("Stray Note.md", "# Stray\n")
+        self.assertFinding(self.lint(STRICT), WARN, "Stray Note.md", "vault root")
+        quiet = vault_profile.parse_profile("profile: strict\nzones:\n  notes: notes\nchecks:\n  warn_root_files: false\n")
+        self.assertClean(self.lint(quiet))
+
+
 if __name__ == "__main__":
     unittest.main()

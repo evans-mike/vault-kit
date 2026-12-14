@@ -232,7 +232,7 @@ class TestHookText(unittest.TestCase):
 
 class InstallCase(GateCase):
     def hooks(self):
-        return self.root / ".git" / "hooks"
+        return (self.root / ".git" / "hooks").resolve()
 
     def installed(self):
         return self.hooks() / "pre-commit"

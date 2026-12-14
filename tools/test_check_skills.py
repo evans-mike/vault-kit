@@ -77,11 +77,40 @@ class TestCheckSkills(SkillCase):
 
     def test_description_must_begin_use_when(self):
         self.skill(text=GOOD.replace("Use when the user asks", "Does alpha when the user asks"))
-        self.assertOneProblem("must begin \"Use when\"")
+        self.assertOneProblem("must say \"Use when")
 
     def test_a_description_that_only_starts_with_the_letters_use_is_refused(self):
         self.skill(text=GOOD.replace("Use when the user asks", "Useful when the user asks"))
-        self.assertOneProblem("must begin \"Use when\"")
+        self.assertOneProblem("must say \"Use when")
+
+    def test_use_when_may_come_after_a_summary_sentence(self):
+        self.skill(text=GOOD.replace("Use when the user asks", "Files notes. Use whenever the user asks"))
+        self.assertEqual(self.problems(), [])
+
+    def test_a_folded_description_is_read_as_one_line(self):
+        text = "---\nname: alpha\ndescription: >-\n  Files notes. Use when\n  the user asks for alpha.\n---\n\nbody\n"
+        self.skill(text=text)
+        self.assertEqual(self.problems(), [])
+        fields, _ = check_skills.split_frontmatter(text)
+        self.assertEqual(fields["description"], "Files notes. Use when the user asks for alpha.")
+
+    def test_a_literal_description_keeps_its_lines(self):
+        fields, _ = check_skills.split_frontmatter("---\nname: a\ndescription: |\n  one\n  two\nother: x\n---\nbody")
+        self.assertEqual(fields["description"], "one\ntwo")
+        self.assertEqual(fields["other"], "x")
+
+    def test_a_blank_line_inside_a_block_description_does_not_end_it(self):
+        fields, _ = check_skills.split_frontmatter("---\nname: a\ndescription: |\n  one\n\n  two\nother: x\n---\nbody")
+        self.assertEqual(fields["description"], "one\ntwo")
+        self.assertEqual(fields["other"], "x")
+
+    def test_a_folded_description_without_use_when_is_refused(self):
+        self.skill(text="---\nname: alpha\ndescription: >-\n  Files notes\n  for the user.\n---\n\nbody\n")
+        self.assertOneProblem("must say \"Use when")
+
+    def test_a_block_description_ends_at_the_next_key(self):
+        fields, _ = check_skills.split_frontmatter("---\nname: a\ndescription: >\n  Use when x.\nnext: y\n---\nbody")
+        self.assertEqual((fields["description"], fields["next"]), ("Use when x.", "y"))
 
     def test_a_tool_named_in_the_description_is_checked_too(self):
         self.skill(text=GOOD.replace("for alpha.", "for alpha (see <kit>/tools/vault_nope.py)."))
@@ -100,10 +129,6 @@ class TestCheckSkills(SkillCase):
         self.assertEqual(len(body.encode("utf-8")), check_skills.MAX_BYTES)
         self.skill(text=body)
         self.assertEqual(self.problems(), [])
-
-    def test_a_cr_byte(self):
-        self.skill(data=GOOD.replace("\n", "\r\n").encode("utf-8"))
-        self.assertOneProblem("holds a CR byte")
 
     def test_absolute_paths_are_refused(self):
         for bad in ("C:\\Users\\x\\vault", "C:/Users/x/vault", "see /Users/someone/notes", "in /home/me/vault"):

@@ -17,13 +17,16 @@ quietly turning a check off. See docs/profiles.md for the schema.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 PROFILE_FILE = ".vault-kit.yml"
+USER_CONFIG = Path.home() / ".config" / "vault-kit" / "config.yml"
+VAULT_ENV = "VAULT_KIT_VAULT"
 EXAMPLE_DIR = HERE.parent / "profiles"
 DEFAULT_PROFILE = EXAMPLE_DIR / "strict.yml"
 
@@ -36,7 +39,7 @@ ALWAYS_REQUIRED = ("type", "created")
 KEYS = {
     "profile": None, "layout": None, "zones": None, "names": None, "style_note": None, "allowlist": None,
     "fields": ("required",),
-    "checks": ("pre_commit_lint", "retrieval", "audit_days", "fact_check"),
+    "checks": ("pre_commit_lint", "retrieval", "audit_days", "fact_check", "warn_root_files"),
     "tags": ("vocabulary",),
 }
 
@@ -67,6 +70,7 @@ class Profile:
     style_note: Optional[str]
     allowlist: Optional[str]
     source: str = "<profile>"
+    warn_root_files: bool = True
 
     def zone_folder(self, role: str) -> Optional[str]:
         """Returns the folder a zone role maps to, or None when the role is off."""
@@ -333,7 +337,7 @@ def build_profile(data: Dict[str, Any], source: str = "<profile>") -> Profile:
         raise _fail(source, None, f"`checks.audit_days` must be a whole number of days or null, not {days!r}")
     flags = {}
     for key, default in (("pre_commit_lint", name == "strict"), ("retrieval", name == "strict"),
-                         ("fact_check", name == "strict")):
+                         ("fact_check", name == "strict"), ("warn_root_files", name == "strict")):
         flags[key] = default if key not in checks or checks[key] is None else _flag(checks[key], f"checks.{key}", source)
     return Profile(
         name=name,
@@ -345,6 +349,7 @@ def build_profile(data: Dict[str, Any], source: str = "<profile>") -> Profile:
         retrieval=flags["retrieval"],
         audit_days=days,
         fact_check=flags["fact_check"],
+        warn_root_files=flags["warn_root_files"],
         tags_vocabulary=_text_or_none(tags.get("vocabulary"), "tags.vocabulary", source),
         style_note=_text_or_none(data.get("style_note"), "style_note", source),
         allowlist=_text_or_none(data.get("allowlist"), "allowlist", source),
@@ -375,3 +380,28 @@ def find_profile(vault: Path, explicit: Optional[Path] = None) -> Path:
         return Path(explicit)
     candidate = Path(vault) / PROFILE_FILE
     return candidate if candidate.is_file() else DEFAULT_PROFILE
+
+
+def resolve_vault(explicit: Optional[Path] = None, cwd: Optional[Path] = None,
+                  env: Optional[Mapping[str, str]] = None, config_file: Optional[Path] = None) -> Path:
+    """Resolves the vault path: explicit path, cwd with .obsidian/, VAULT_KIT_VAULT, config.yml, else cwd."""
+    if explicit is not None:
+        return Path(explicit).expanduser()
+    here = Path.cwd() if cwd is None else Path(cwd)
+    if (here / ".obsidian").is_dir():
+        return here
+    environ = os.environ if env is None else env
+    from_env = (environ.get(VAULT_ENV) or "").strip()
+    if from_env:
+        return Path(from_env).expanduser()
+    cfg = USER_CONFIG if config_file is None else Path(config_file)
+    if cfg.is_file():
+        try:
+            text = cfg.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise ProfileError(f"{cfg}: cannot read the user config ({error})") from None
+        data = parse_yaml_subset(text, str(cfg))
+        vault_val = _text_or_none(data.get("vault"), "vault", str(cfg))
+        if vault_val:
+            return Path(vault_val).expanduser()
+    return here
