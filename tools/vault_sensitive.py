@@ -9,7 +9,7 @@ Every rule blocks. Patterns that cannot tell a row-level value from an aggregate
 a platform id, such as money amounts or long digit runs, are left out deliberately:
 the vault is full of counts and ids, and a rule that fires on them is noise that
 writers learn to ignore. A prod money figure is sensitive by its environment and
-period, not its shape, so the `make-note` and `doc-arch` skills carry that rule.
+period, not its shape, so the `file-cabinet` and `doc-arch` skills carry that rule.
 
 A finding never exposes its value outside this module. `describe` reports the
 rule, the location and the length, so the guard cannot copy the value it is
