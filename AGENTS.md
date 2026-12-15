@@ -25,3 +25,5 @@ If the hook refuses a commit, fix the file. Never use `--no-verify`, and never l
 - Extract from the private tooling a piece at a time, scrub it, add or port its tests, and update the status table in `docs/extraction-plan.md` in the same commit.
 - American spelling. Bullets and tables over paragraphs.
 - One commit per piece, with a plain sentence for its subject.
+- Run `git pull` before every `git push`, in every session and tool. Other sessions commit to `origin/main` on a schedule, so a push without a pull is rejected or overwrites their work. Resolve a conflict by reading both sides; never force-push.
+- Commit by name (`git commit --only -- <paths>`), never `git add -A`: another session's uncommitted files may sit in the same tree.
