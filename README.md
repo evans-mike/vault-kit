@@ -2,8 +2,7 @@
 
 A portable "file cabinet" for Obsidian vaults, with the checks and agent skills that keep it trustworthy.
 
-**Status: skeleton, 2026-12-14.** The name is provisional, nothing here installs yet, there is no remote,
-and no license is chosen. Read [docs/extraction-plan.md](docs/extraction-plan.md) for what exists and what does not.
+**Status: extracted, 2026-12-15.** All twelve pieces in [docs/extraction-plan.md](docs/extraction-plan.md) are done. The name is provisional, and nothing installs as a package yet: run the scripts from a clone. MIT licensed, see [LICENSE](LICENSE).
 
 ## What it is
 
