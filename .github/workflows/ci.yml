@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tools -p "test_*.py"
+
+      - name: Check agent skills
+        run: python tools/check_skills.py
+
+      - name: Scan tracked files for credentials and personal data
+        env:
+          VAULT_KIT_NO_DENYLIST: "1"
+        run: python tools/leak_scan.py --all
+
+      - name: Verify sample vault retrieval check
+        run: python tools/retrieval_check.py --vault examples/sample-vault
