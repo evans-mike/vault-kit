@@ -613,7 +613,8 @@ class TestFindingTheVault(GuardCase):
                                               "content": TOKEN}, env=env))
 
     def test_a_session_folder_without_obsidian_is_not_a_vault(self):
-        self.assertIsNone(guard.find_vault(str(self.outside), env={}))
+        cfg = self.home / ".config" / "vault-kit" / "config.yml"
+        self.assertIsNone(guard.find_vault(str(self.outside), env={}, config_file=cfg))
 
     def test_a_session_folder_with_obsidian_is_the_vault(self):
         self.assertEqual(guard.find_vault(str(self.vault), env={}), self.vault.resolve())

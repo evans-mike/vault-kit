@@ -62,12 +62,13 @@ POLICY = (
 )
 
 
-def find_vault(cwd: Optional[str], env: Optional[Dict[str, str]] = None) -> Optional[Path]:
+def find_vault(cwd: Optional[str], env: Optional[Dict[str, str]] = None,
+               config_file: Optional[Path] = None) -> Optional[Path]:
     """Returns the resolved vault folder, or None when this machine has no vault for the session."""
     environ = os.environ if env is None else env
     here = Path(cwd) if cwd and Path(cwd).is_dir() else Path.cwd()
     try:
-        found = vault_profile.resolve_vault(cwd=here, env=environ)
+        found = vault_profile.resolve_vault(cwd=here, env=environ, config_file=config_file)
     except vault_profile.ProfileError:
         return None
     explicit = bool((environ.get(vault_profile.VAULT_ENV) or "").strip())
