@@ -354,6 +354,9 @@ class TestFiles(unittest.TestCase):
         explicit = self.dir / "explicit"
         obsidian_cwd = self.dir / "obs"
         (obsidian_cwd / ".obsidian").mkdir(parents=True)
+        profile_cwd = self.dir / "prof"
+        profile_cwd.mkdir()
+        (profile_cwd / ".vault-kit.yml").write_text(MINIMAL, encoding="utf-8")
         plain_cwd = self.dir / "plain"
         plain_cwd.mkdir()
         from_env = self.dir / "env-vault"
@@ -363,6 +366,7 @@ class TestFiles(unittest.TestCase):
 
         self.assertEqual(vault_profile.resolve_vault(explicit, obsidian_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), explicit)
         self.assertEqual(vault_profile.resolve_vault(None, obsidian_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), obsidian_cwd)
+        self.assertEqual(vault_profile.resolve_vault(None, profile_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), profile_cwd)
         self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {"VAULT_KIT_VAULT": str(from_env)}, cfg), from_env)
         self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {}, cfg), from_cfg)
         self.assertEqual(vault_profile.resolve_vault(None, plain_cwd, {}, self.dir / "missing.yml"), plain_cwd)

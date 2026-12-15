@@ -384,11 +384,11 @@ def find_profile(vault: Path, explicit: Optional[Path] = None) -> Path:
 
 def resolve_vault(explicit: Optional[Path] = None, cwd: Optional[Path] = None,
                   env: Optional[Mapping[str, str]] = None, config_file: Optional[Path] = None) -> Path:
-    """Resolves the vault path: explicit path, cwd with .obsidian/, VAULT_KIT_VAULT, config.yml, else cwd."""
+    """Resolves the vault path: explicit path, cwd with .obsidian/ or .vault-kit.yml, VAULT_KIT_VAULT, config.yml, else cwd."""
     if explicit is not None:
         return Path(explicit).expanduser()
     here = Path.cwd() if cwd is None else Path(cwd)
-    if (here / ".obsidian").is_dir():
+    if (here / ".obsidian").is_dir() or (here / PROFILE_FILE).is_file():
         return here
     environ = os.environ if env is None else env
     from_env = (environ.get(VAULT_ENV) or "").strip()

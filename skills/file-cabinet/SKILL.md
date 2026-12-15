@@ -97,7 +97,7 @@ vault, unless the user says vault or notes.
 
 Never rename a filed note by hand — links break. Use `<kit>/tools/vault_rename.py`:
 
-- Single note: `python <kit>/tools/vault_rename.py "Old Title" "New Title" --dry-run`, inspect output, then omit `--dry-run`.
+- Single note: `python <kit>/tools/vault_rename.py "Old Title" "New Title"` (dry run), inspect output, then add `--apply`.
 - Batch renames: write a `MAPPING.json` (`{"Old": "New"}`), run `python <kit>/tools/vault_rename.py MAPPING.json` (dry run), then add `--apply`.
 - Run `python <kit>/tools/vault_lint.py` afterward. An inbox note with no inbound links may be moved directly.
 
