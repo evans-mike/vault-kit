@@ -1,0 +1,16 @@
+# Sample vault profile: strict-style, three zones. See docs/profiles.md.
+profile: strict
+layout: folders
+zones:
+  inbox: inbox
+  notes: notes
+  archive: archive
+fields:
+  required: [type, summary, created]
+names: title
+checks:
+  pre_commit_lint: true
+  retrieval: true
+  audit_days: null
+  fact_check: false
+  warn_root_files: true

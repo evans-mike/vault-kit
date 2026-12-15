@@ -1,0 +1,12 @@
+[
+  {"q": "What ratio do I use to feed the sourdough starter?", "expect": ["Sourdough Starter Care"]},
+  {"q": "My bike chain keeps skipping and squeaking, what should I do about it?", "expect": ["Bicycle Chain Maintenance"]},
+  {"q": "How do I upgrade the router firmware without losing the settings?", "expect": ["Router Firmware Updates"]},
+  {"q": "Which devices can the guest network reach?", "expect": ["Home Network Layout"]},
+  {"q": "How often should I water the tomatoes?", "expect": ["Tomato Watering Schedule"]},
+  {"q": "Where is the off site copy of my laptop backup kept?", "expect": ["Backup Routine"]},
+  {"q": "How many books can be on the reading list?", "expect": ["Reading List Process"], "top": 1},
+  {"q": "What did we decide about the streaming subscriptions?", "expect": ["Household Budget Review"]},
+  {"q": "What do I need to bring for a weekend trip?", "expect": ["Trip Packing Checklist"]},
+  {"q": "When do I shape the loaves for the weekend bake?", "expect": ["Weekend Bread Plan", "Sourdough Starter Care"]}
+]
