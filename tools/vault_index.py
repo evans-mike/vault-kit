@@ -19,7 +19,8 @@ files out of git (`index.md` and `index-*.md` in the vault's `.gitignore`).
   vault, a hand-written file in the way, a file that cannot be written), with the reason on stderr.
 - `--dry-run` writes nothing and prints the names it would write. `--no-git` skips the "changed since
   the last commit" line (it asks git, and a vault outside git has no such line anyway).
-- Archived notes get one index, `index-archive`; the inbox is listed in the router only.
+- Archived notes get one index, `index-archive`; the inbox is listed in the router only. With the guidance zone on
+  and documents in it, `index-guidance` lists them, counts their statuses and keeps the ADR log.
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import vault_guidance  # noqa: E402
 import vault_lint  # noqa: E402
 import vault_profile  # noqa: E402
 from vault_lint import ERROR, FACT_CHECK_DAYS, FRESHNESS_DAYS, Finding, Note, valid_date  # noqa: E402
@@ -288,8 +290,11 @@ def kind_index(kind: str, members: Sequence[Note], today: date) -> str:
 
 def build_indexes(notes: Sequence[Note], findings: Sequence[Finding], today: date,
                   profile: "vault_profile.Profile", changed: Optional[Sequence[str]] = None,
-                  audited: Optional[str] = None) -> Dict[str, str]:
-    """Returns {file name: text} for the router and for each kind that has notes."""
+                  audited: Optional[str] = None, guidance: Optional[Tuple[int, str]] = None) -> Dict[str, str]:
+    """Returns {file name: text} for the router and for each kind that has notes.
+
+    `guidance` is (document count, text) from `vault_guidance.build_index`, written as `index-guidance.md`.
+    """
     groups: Dict[str, List[Note]] = {}
     for note in notes:
         kind = kind_of(note)
@@ -305,6 +310,9 @@ def build_indexes(notes: Sequence[Note], findings: Sequence[Finding], today: dat
     for kind in (k for k in KIND_TITLES if k in groups):
         router.append(f"| [[index-{kind}]] | {len(groups[kind])} |")
         indexes[f"index-{kind}.md"] = kind_index(kind, groups[kind], today)
+    if guidance:
+        router.append(f"| [[index-guidance]] | {guidance[0]} |")
+        indexes["index-guidance.md"] = guidance[1]
     if findings:
         router += ["", "## Problems", "", *problem_lines(findings)]
     indexes["index.md"] = "\n".join(router) + "\n"
@@ -345,7 +353,8 @@ def build(root: Path, profile: "vault_profile.Profile", today: Optional[date] = 
     result = vault_lint.lint_vault(root, profile, today, None, notes)
     if changed is None and use_git:
         changed = changed_files(root)
-    return build_indexes(notes, result.findings, today, profile, changed, last_audit(root))
+    docs = vault_guidance.build_index(root, profile, stamp(today), today)
+    return build_indexes(notes, result.findings, today, profile, changed, last_audit(root), docs)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

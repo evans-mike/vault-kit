@@ -26,7 +26,7 @@ A zone is a role, not a folder name. A profile maps each role to a folder, or tu
 | `topics` (optional) | One hub note per subject | Only when a subject needs a front door |
 | `systems` (optional) | How a thing works, and its gotchas | Carries a `verified` date |
 | `sop` (optional) | A repeatable process, written from what was actually done | Carries a `verified` date |
-| `guidance` (optional add-on) | Formal documents: proposals, designs, decisions, assessments, standards, reviews | For architects. Off by default |
+| `guidance` (optional add-on) | Formal documents: proposals, designs, decisions, assessments, standards, reviews | For architects. Off by default. See [guidance.md](guidance.md) |
 
 Folders that start with an underscore (`_tools`, `_templates`, `_meta`) are never notes. A `hubs` layout also
 uses `_hubs/` for hub notes. Generated indexes are git-ignored.
@@ -62,4 +62,4 @@ what an agent reads first, so a question is answered from summaries before any n
 - **Never edited by hand and git-ignored** (`index.md` and `index-*.md` in the vault's `.gitignore`). Each file
   opens with a stamp, and the tool never overwrites or deletes a file without it: a hand-written `index.md`
   stops the run with an error until you move it or pass `--force`.
-- It reads the vault the way the lint does, so the guidance zone is not indexed yet.
+- It reads notes the way the lint does. With the guidance zone on, it also writes `index-guidance.md` (documents, status counts, the ADR log); see [guidance.md](guidance.md).

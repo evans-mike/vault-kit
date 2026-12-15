@@ -62,7 +62,7 @@ share a folder (compared without case). At least one zone must be on.
 | `systems` | `system` | yes |
 | `sop` | `sop` | yes |
 | `archive` | any type a filed zone takes | yes |
-| `guidance` | not extracted yet: the lint warns and skips the folder | no |
+| `guidance` | formal documents, one folder each: see [guidance.md](guidance.md). `vault_lint.py` skips the folder with one warning; `vault_guidance.py` lints it | by `vault_guidance.py` |
 
 A type no enabled zone takes is unknown everywhere: a profile with no `systems` zone does not accept
 `type: system`, even in the inbox.

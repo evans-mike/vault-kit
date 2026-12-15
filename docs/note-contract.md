@@ -49,4 +49,4 @@ In the inbox, a content problem is a warning, so a quick capture never blocks a 
 | A filed note's name: not Title Case, a forbidden character, a leading date without `names: date-title` | Error |
 | A name over about 45 characters or 8 words | Warning |
 | `verified` older than 90 days (source) or 180 days (system, sop); `fact_checked` older than 180 days; either on a note that does not take it | Warning |
-| A Markdown file in the vault root; a folder nested too deep; the `guidance` zone or `layout: hubs` (not linted yet) | Warning |
+| A Markdown file in the vault root; a folder nested too deep; the `guidance` zone (linted by `vault_guidance.py`, see [guidance.md](guidance.md)) or `layout: hubs` (not linted yet) | Warning |

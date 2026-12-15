@@ -803,7 +803,7 @@ class TestLinks(VaultCase):
         profile = vault_profile.parse_profile("profile: strict\nzones:\n  notes: notes\n  guidance: guidance\n")
         result = self.lint(profile)
         self.assertEqual([(f.level, f.rel) for f in result.findings], [(WARN, "guidance")])
-        self.assertIn("not supported by the lint yet", result.findings[0].message)
+        self.assertIn("linted by `vault_guidance.py`", result.findings[0].message)
         self.assertEqual(len(result.notes), 1)
 
     def test_a_note_stem_found_only_inside_a_guidance_documents_notes_folder_is_dangling(self):

@@ -12,6 +12,7 @@ Skills here are for Claude Code (`~/.claude/skills/<name>/`) and Antigravity
 | [`vault-fact-check`](vault-fact-check/SKILL.md) | A fresh agent checks a changed note against its sources and stamps `fact_checked` | strict |
 | [`where-was-i`](where-was-i/SKILL.md) | "Where did I leave off?" from the router, uncommitted changes and recent commits; manual steps, no script yet | both |
 | [`drawing-mermaid-diagrams`](drawing-mermaid-diagrams/SKILL.md) | Draw diagrams that stay readable and parse; `tools/check_mermaid.mjs` validates them | both |
+| [`doc-guidance`](doc-guidance/SKILL.md) | Write, revise and approve a proposal, design, ADR, assessment, reference or review as a one-page document in the guidance zone | strict, with the `guidance` zone on |
 | [`audit`](audit/SKILL.md) | Runs `tools/vault_audit.py`, then merges and condenses overlapping notes without losing a fact | strict |
 
 ## How a skill finds things

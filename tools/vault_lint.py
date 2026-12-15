@@ -385,7 +385,7 @@ def load_notes(root: Path, profile: "vault_profile.Profile") -> List[Note]:
     """Reads every note in the profile's zones, sorted by path.
 
     A zone folder holds notes directly and in single-level subfolders. Folders that start with `.` or
-    `_`, deeper folders, the guidance zone (not supported yet) and files that are not Markdown are left
+    `_`, deeper folders, the guidance zone (linted by `vault_guidance.py`) and files that are not Markdown are left
     out. Note `zone` is the zone role (`notes`), not the folder name.
     """
     root = Path(root)
@@ -427,7 +427,7 @@ def structure_findings(root: Path, profile: "vault_profile.Profile") -> List[Fin
     for role, folder in profile.enabled_zones().items():
         base = root / folder
         if role == "guidance":
-            out.append(Finding(WARN, folder, "the guidance zone is not supported by the lint yet: "
+            out.append(Finding(WARN, folder, "the guidance zone is linted by `vault_guidance.py`, not here: "
                                              "its documents are skipped (their names still resolve links)"))
             continue
         for sub in (e for e in _entries(base) if e.is_dir() and not _skipped(e.name)):
