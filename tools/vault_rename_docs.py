@@ -103,7 +103,7 @@ def validate(vault: Path, profile: vault_profile.Profile, mapping: Dict[str, str
     problems: List[str] = []
     moves: List[DocMove] = []
     taken = {p.stem.lower(): p for p in vr.vault_files(vault)}
-    folders = {e.name.lower(): e for e in base.iterdir() if e.is_dir()} if base.is_dir() else {}
+    folders = {e.name.lower(): e for e in base.iterdir()} if base.is_dir() else {}  # a plain file named like the folder blocks it too
     for old, new in mapping.items():
         state = _state(base, old, new) if base.is_dir() else None
         if state is None or (state != TODO and not resuming):

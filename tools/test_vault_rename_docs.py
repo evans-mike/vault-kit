@@ -153,6 +153,11 @@ class TestValidate(Base):
     def test_a_name_used_by_another_document_is_refused(self):
         self.assertTrue(any(f"already used by guidance/{OTHER}" in p for p in self.problems(self.make_vault(), {OLD: OTHER})))
 
+    def test_a_name_used_by_a_plain_file_in_the_zone_is_refused(self):
+        vault = self.make_vault()
+        (vault / "guidance" / "Taken").write_text("not a document", encoding="utf-8")
+        self.assertTrue(any("already used by guidance/Taken" in p for p in self.problems(vault, {OLD: "Taken"})))
+
     def test_a_name_used_by_an_empty_folder_is_refused(self):
         vault = self.make_vault()
         (vault / "guidance" / "Empty Plan").mkdir()
