@@ -71,20 +71,21 @@ ALL_STEPS = [FLOOR, LINT, LINT_STAGED, INDEX, AUDIT, RETRIEVAL, GUIDANCE, GATE, 
              GUARD_DENIED, SESSION, LEAK, SKILLS]
 
 # Seconds a step should stay under at the default 500 notes so the flow feels light. The per-call hooks and the
-# Python start are the strictest because they run on every tool call or every session. These are first guesses,
-# to be tuned against the first real baseline on a quiet machine.
+# Python start are the strictest because they run on every tool call or every session. Tuned 2026-12-15 against
+# the first baseline on a quiet machine: the two staged steps write the whole index to a temporary folder, about
+# 2.7 ms a file on Windows, so they get 2.5 s; the rest were met as first set.
 BUDGET: Dict[str, float] = {
     FLOOR: 0.15,
     GUARD_CLEAN: 0.40,
     GUARD_DENIED: 0.40,
     SESSION: 0.60,
     LINT: 1.50,
-    LINT_STAGED: 1.50,
+    LINT_STAGED: 2.50,
     INDEX: 2.50,
     AUDIT: 2.00,
     RETRIEVAL: 1.50,
     GUIDANCE: 1.50,
-    GATE: 1.50,
+    GATE: 2.50,
     RENAME: 2.00,
     LEAK: 0.80,
     SKILLS: 0.60,

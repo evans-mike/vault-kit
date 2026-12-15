@@ -63,7 +63,7 @@ not part of any gate or hook.
   call), the cheapest fix is to stop running it; if it is essential, make it faster or move it off the per-call path.
 - The per-call steps (the Python start, both guard steps and the session briefing) have the strictest budgets,
   because they are paid on every tool call or session. The report names an OVER step on that path separately.
-- The first budgets are guesses. Tune them against the first baseline taken on a quiet machine, then leave them.
+- The budgets were tuned on 2026-12-15 against the first quiet-machine baseline. The staged lint and the gate get 2.5 s because most of their time is writing the whole index to a temporary folder (about 2.7 ms a file on Windows), not linting. Reading the index blobs in memory would cut that, but touches the commit gate; it is not done.
 - `FAIL` in the status column means a step exited with a code it should not have, which is a defect, not slowness.
 
 ## Comparing runs
