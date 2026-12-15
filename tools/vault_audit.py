@@ -24,7 +24,11 @@ sections that have any, and a one-line summary.
   SOP note links to, with at least SOP_MIN_STEPS numbered steps that start with a verb or a heading such as
   "Steps" or "Checklist", outside code blocks.
 - The `guidance` zone, when the profile has one, holds documents read directly at any depth. They are link
-  sources only, never candidates.
+  sources and link targets as before. They join the overlap check only, as their own section, "Guidance documents
+  on the same subject": the same scoring, run over the documents alone (`vault_guidance.load_documents`, the
+  document name as title, `superseded` and `withdrawn` ones left out, a document is never grouped with a note).
+  The audit never merges a document: the line is for the owner. Documents are never orphans, long notes, old
+  snapshots, past-window or SOP candidates: the document lint owns their lifecycle.
 
 Exit 0 once a report is printed, however many candidates there are: they are advice. Exit 2 means the audit
 could not run (bad profile, no vault), with `audit: <reason>` on stderr.
@@ -41,12 +45,14 @@ from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import vault_guidance  # noqa: E402
 import vault_index  # noqa: E402
 import vault_lint  # noqa: E402
 import vault_profile  # noqa: E402
 from vault_lint import FRESHNESS_DAYS, Note, valid_date  # noqa: E402
 
 EXCLUDED_ZONES = ("inbox", "archive")
+RETIRED_STATUSES = ("superseded", "withdrawn")
 LONG_BODY_LINES = 250
 SNAPSHOT_DAYS = 60
 COMMON_TITLE_WORD = 0.08
@@ -141,6 +147,26 @@ def load_guidance(root: Path, profile: "vault_profile.Profile") -> List[Note]:
         if path.is_file() and not any(part.startswith((".", "_")) for part in parts):
             found.append(vault_lint.parse_note(Path(root), path, "guidance"))
     return found
+
+
+def load_documents(root: Path, profile: "vault_profile.Profile") -> List[Note]:
+    """The guidance documents (`<zone>/<Name>/<Name>.md`) that are still in force, as notes.
+
+    A `superseded` or `withdrawn` document is left out: it overlaps its successor by design. Empty when the
+    zone is off.
+    """
+    found = []
+    for doc in vault_guidance.load_documents(root, profile)[0]:
+        if doc.note is not None and str(doc.meta.get("status") or "").strip().lower() not in RETIRED_STATUSES:
+            found.append(doc.note)
+    return found
+
+
+def document_line(members: Sequence[Note]) -> str:
+    """One line for a group of overlapping documents: each with its type and status."""
+    shown = [f"[[{m.stem}]] ({m.meta.get('type') or 'no type'}, {m.meta.get('status') or 'no status'})"
+             for m in members]
+    return "- " + (" and ".join(shown) if len(shown) == 2 else ", ".join(shown))
 
 
 def guidance_links(documents: Sequence[Note]) -> List[Tuple[str, FrozenSet[str]]]:
@@ -350,7 +376,7 @@ def section(title: str, rows: Sequence[str], count: Optional[int] = None) -> Lis
 
 
 def report(notes: Sequence[Note], guidance: Sequence[Note], profile: "vault_profile.Profile", today: date,
-           root: Path) -> List[str]:
+           root: Path, documents: Sequence[Note] = ()) -> List[str]:
     """Returns the audit report as lines."""
     cache: Cache = {}  # one per report: each file's links are read once, then shared by every section
     live = [n for n in notes if n.zone not in EXCLUDED_ZONES]
@@ -365,6 +391,14 @@ def report(notes: Sequence[Note], guidance: Sequence[Note], profile: "vault_prof
         fam_rows.append("- " + ", ".join(f"[[{m.stem}]] ({plural(body_lines(m), 'line')})" for m in members))
         fam_rows.append(f"  - overlap: {'; '.join(reasons[:FAMILY_REASONS_SHOWN])}")
     lines += section("Families that overlap", fam_rows, len(fams))
+
+    doc_fams = families(list(documents), cache)
+    doc_rows: List[str] = []
+    for members, reasons in doc_fams:
+        doc_rows.append(document_line(members))
+        doc_rows.append(f"  - overlap: {'; '.join(reasons[:FAMILY_REASONS_SHOWN])}")
+        doc_rows.append("  - ask the owner whether one supersedes the other; the audit never merges documents")
+    lines += section("Guidance documents on the same subject", doc_rows, len(doc_fams))
 
     links = inbound(live, guidance_links(guidance), cache)
     lonely = orphans(live, links)
@@ -388,7 +422,7 @@ def report(notes: Sequence[Note], guidance: Sequence[Note], profile: "vault_prof
     lines += section("Notes that read like a procedure: candidate SOPs",
                      [f"- [[{n.stem}]] ({n.kind}; {', '.join(reasons)})" for n, reasons in sops])
 
-    counts = [("families", len(fams)), ("orphans", len(lonely)), ("long", len(long_found)),
+    counts = [("families", len(fams)), ("document overlaps", len(doc_fams)), ("orphans", len(lonely)), ("long", len(long_found)),
               ("snapshots", len(old)), ("past window", len(stale)), ("candidate SOPs", len(sops))]
     total = sum(count for _, count in counts)
     if total:
@@ -423,7 +457,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     notes = vault_lint.load_notes(vault, profile)
     guidance = load_guidance(vault, profile)
-    print("\n".join(report(notes, guidance, profile, args.today or date.today(), vault)))
+    documents = load_documents(vault, profile)
+    print("\n".join(report(notes, guidance, profile, args.today or date.today(), vault, documents)))
     return 0
 
 

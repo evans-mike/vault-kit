@@ -736,6 +736,253 @@ class TestMain(VaultCase):
         self.assertEqual(sorted((p.name, p.read_bytes()) for p in self.root.rglob("*") if p.is_file()), before)
 
 
+GUIDE_PROFILE = FULL_PROFILE + "  guidance: guidance\n"
+
+
+def document(title="Acme Widget Plan", type="proposal", status="draft", summary="", extra="", body="# Plan"):
+    """A guidance document file: frontmatter, then a body."""
+    line = f"summary: {summary}\n" if summary else ""
+    return (f"---\ntitle: {title}\ntype: {type}\nstatus: {status}\nversion: '0.1'\ncreated: 2026-12-01\n"
+            f"updated: 2026-12-01\nauthor: Pat\n{line}{extra}---\n\n{body}\n")
+
+
+class GuidanceCase(VaultCase):
+    def setUp(self):
+        super().setUp()
+        self.put(".vault-kit.yml", GUIDE_PROFILE)
+
+    def doc(self, name, **kw):
+        self.put(f"guidance/{name}/{name}.md", document(**kw))
+
+    def profile(self):
+        return vault_profile.load_profile(self.root / ".vault-kit.yml")
+
+    def docs(self):
+        return rc.searchable_documents(self.root, self.profile())
+
+    def all_rows(self):
+        profile = self.profile()
+        return rc.build_rows(rc.live(vault_lint.load_notes(self.root, profile)) + self.docs())
+
+    def put_bytes(self, rel, text, bom=True, crlf=True):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = text.replace("\n", "\r\n") if crlf else text
+        path.write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
+
+
+class TestGuidanceRows(GuidanceCase):
+    def test_a_document_is_a_row_named_for_its_folder(self):
+        self.seed()
+        self.doc("Acme Widget Plan", summary="How Acme builds widgets.")
+        self.assertIn("Acme Widget Plan", self.all_rows())
+        self.assertEqual([d.stem for d in self.docs()], ["Acme Widget Plan"])
+
+    def test_the_row_holds_name_summary_type_and_title_words(self):
+        self.doc("Acme Widget Plan", title="Gadget Rollout Approach", summary="Covers sprockets.", type="design")
+        row = self.all_rows()["Acme Widget Plan"]
+        for word in ("acm", "widget", "plan", "sprocket", "design", "gadget", "rollout", "approach"):
+            with self.subTest(word=word):
+                self.assertIn(word, row)
+
+    def test_keys_and_topics_are_read_when_a_document_has_them(self):
+        self.doc("Acme Widget Plan", extra="keys: [ACME-7]\ntopics: [logistics]\n")
+        row = self.all_rows()["Acme Widget Plan"]
+        self.assertIn("7", row)
+        self.assertIn("logistic", row)
+
+    def test_the_body_is_never_read(self):
+        self.doc("Acme Widget Plan", body="Zeppelin zeppelin hangar.")
+        self.assertNotIn("zeppelin", self.all_rows()["Acme Widget Plan"])
+
+    def test_a_note_row_does_not_gain_its_type(self):
+        self.put("notes/Plain Note.md", note("Something quiet.", type="system"))
+        self.assertNotIn("system", self.all_rows()["Plain Note"])
+
+    def test_a_document_without_a_summary_still_has_a_row(self):
+        self.doc("Acme Widget Plan")
+        self.assertIn("widget", self.all_rows()["Acme Widget Plan"])
+
+    def test_a_document_with_no_frontmatter_is_a_row_by_name(self):
+        self.put("guidance/Bare Doc/Bare Doc.md", "just text\n")
+        self.assertEqual(sorted(self.all_rows()["Bare Doc"]), ["bar", "doc"])
+
+    def test_status_decides_what_is_searchable(self):
+        for status, name in (("draft", "Doc A"), ("review", "Doc B"), ("approved", "Doc C"),
+                             ("superseded", "Doc D"), ("withdrawn", "Doc E")):
+            self.doc(name, status=status)
+        self.assertEqual([d.stem for d in self.docs()], ["Doc A", "Doc B", "Doc C"])
+
+    def test_status_is_read_without_regard_to_case(self):
+        self.doc("Doc A", status="Superseded")
+        self.doc("Doc B", status="WITHDRAWN")
+        self.assertEqual(self.docs(), [])
+
+    def test_a_padded_status_is_still_read(self):
+        self.doc("Doc A", status="' superseded '")
+        self.doc("Doc B", status="' draft '")
+        self.assertEqual([d.stem for d in self.docs()], ["Doc B"])
+
+    def test_a_document_with_no_status_stays_searchable(self):
+        self.put("guidance/Doc A/Doc A.md", "---\ntitle: x\ntype: proposal\n---\n\nBody\n")
+        self.assertEqual([d.stem for d in self.docs()], ["Doc A"])
+
+    def test_a_folder_without_the_matching_file_is_not_a_row(self):
+        self.put("guidance/Wrong Name/Other.md", document())
+        self.assertEqual(self.docs(), [])
+
+    def test_hidden_and_underscore_folders_are_never_documents(self):
+        self.put("guidance/_drafts/_drafts.md", document())
+        self.put("guidance/.old/.old.md", document())
+        self.assertEqual(self.docs(), [])
+
+    def test_a_second_markdown_file_in_a_document_folder_is_not_a_row(self):
+        self.doc("Doc A")
+        self.put("guidance/Doc A/Extra.md", document())
+        self.assertEqual(sorted(self.all_rows()), ["Doc A"])
+
+    def test_with_the_zone_off_a_document_folder_is_ignored(self):
+        self.put(".vault-kit.yml", FULL_PROFILE)
+        self.seed()
+        self.doc("Acme Widget Plan")
+        self.assertEqual(self.docs(), [])
+        self.assertNotIn("Acme Widget Plan", self.all_rows())
+
+    def test_with_the_zone_on_but_no_folder_nothing_is_added(self):
+        self.seed()
+        self.assertEqual(self.docs(), [])
+        self.assertEqual(len(self.all_rows()), 4)
+
+    def test_documents_count_in_the_rarity_weights(self):
+        self.put("notes/Alpha.md", note("Hedge trimming."))
+        self.doc("Acme Widget Plan", summary="Hedge trimming rules.")
+        idf = rc.idf_table(self.all_rows())
+        self.assertAlmostEqual(idf["hedg"], math.log(1 + 2 / 2))
+
+    def test_a_bom_and_crlf_document_is_read(self):
+        self.put_bytes("guidance/Acme Widget Plan/Acme Widget Plan.md", document(summary="Covers sprockets."))
+        self.assertIn("sprocket", self.all_rows()["Acme Widget Plan"])
+
+    def test_a_crlf_superseded_document_is_still_excluded(self):
+        self.put_bytes("guidance/Acme Widget Plan/Acme Widget Plan.md", document(status="superseded"))
+        self.assertEqual(self.docs(), [])
+
+
+class TestGuidanceMain(GuidanceCase):
+    def test_a_question_can_expect_a_document_by_name(self):
+        self.seed()
+        self.doc("Acme Widget Plan", summary="How Acme builds sprockets for the widget line.")
+        q = self.questions([{"q": "how are sprockets built", "expect": ["Acme Widget Plan"]}])
+        code, out, err = self.run_main("--questions", str(q), "-v")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("ok   rank 1: how are sprockets built | expected [[Acme Widget Plan]]", out)
+
+    def test_the_title_carries_a_document_that_has_no_keys(self):
+        self.seed()
+        self.doc("Acme Widget Plan", title="Gadget Rollout Approach")
+        q = self.questions([{"q": "gadget rollout approach", "expect": ["Acme Widget Plan"], "top": 1}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 0)
+
+    def test_the_type_word_finds_a_document(self):
+        self.seed()
+        self.doc("Acme Widget Plan", type="assessment")
+        q = self.questions([{"q": "assessment", "expect": ["Acme Widget Plan"], "top": 1}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 0)
+
+    def test_a_document_that_ranks_low_fails_with_exit_1(self):
+        self.seed()
+        self.doc("Acme Widget Plan", summary="Sprockets.")
+        q = self.questions([{"q": "limits on hose pressure", "expect": ["Acme Widget Plan"]}])
+        code, out, _ = self.run_main("--questions", str(q))
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL rank", out)
+        self.assertIn("expected [[Acme Widget Plan]]", out)
+        self.assertIn("top: [[Alpha Note]]", out)
+
+    def test_a_document_can_crowd_a_note_out(self):
+        self.seed()
+        self.doc("Acme Hose Pressure", summary="Hose pressure limits and hose pressure gauges for hose fittings.")
+        q = self.questions([{"q": "limits on hose pressure", "expect": ["Alpha Note"], "top": 1}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 1)
+
+    def test_a_missing_document_name_is_a_data_error(self):
+        self.seed()
+        self.doc("Acme Widget Plan")
+        q = self.questions([{"q": "widgets", "expect": ["Acme Widget Plans"]}])
+        code, out, err = self.run_main("--questions", str(q))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("[[Acme Widget Plans]] is not a live note or guidance document", err)
+
+    def test_a_superseded_document_is_a_data_error(self):
+        self.seed()
+        self.doc("Acme Widget Plan", status="superseded")
+        q = self.questions([{"q": "widgets", "expect": ["Acme Widget Plan"]}])
+        code, out, err = self.run_main("--questions", str(q))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("[[Acme Widget Plan]]", err)
+
+    def test_a_withdrawn_document_is_a_data_error(self):
+        self.seed()
+        self.doc("Acme Widget Plan", status="withdrawn")
+        q = self.questions([{"q": "widgets", "expect": ["Acme Widget Plan"]}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 2)
+
+    def test_a_superseded_document_does_not_crowd_the_top(self):
+        self.seed()
+        self.doc("Acme Hose Pressure", status="superseded", summary="Hose pressure limits.")
+        q = self.questions([{"q": "limits on hose pressure", "expect": ["Alpha Note"], "top": 1}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 0)
+
+    def test_with_the_zone_off_a_document_name_is_a_data_error(self):
+        self.put(".vault-kit.yml", FULL_PROFILE)
+        self.seed()
+        self.doc("Acme Widget Plan")
+        q = self.questions([{"q": "widgets", "expect": ["Acme Widget Plan"]}])
+        code, _, err = self.run_main("--questions", str(q))
+        self.assertEqual(code, 2)
+        self.assertIn("[[Acme Widget Plan]]", err)
+
+    def test_with_the_zone_off_the_result_is_what_it_was(self):
+        self.put(".vault-kit.yml", FULL_PROFILE)
+        self.seed()
+        q = self.questions([{"q": "limits on hose pressure", "expect": ["Alpha Note"]}])
+        before = self.run_main("--questions", str(q))
+        self.doc("Acme Hose Pressure", summary="Hose pressure limits.")
+        self.assertEqual(self.run_main("--questions", str(q)), before)
+
+    def test_a_vault_of_documents_alone_can_run(self):
+        self.doc("Acme Widget Plan", summary="Sprockets.")
+        q = self.questions([{"q": "sprockets", "expect": ["Acme Widget Plan"]}])
+        code, out, err = self.run_main("--questions", str(q))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("1 of 1", out)
+
+    def test_an_empty_vault_with_the_zone_on_still_has_no_live_notes(self):
+        q = self.questions([{"q": "anything", "expect": ["Nothing"]}])
+        code, _, err = self.run_main("--questions", str(q))
+        self.assertEqual(code, 2)
+        self.assertIn("no live notes", err)
+
+    def test_a_note_and_a_document_with_one_name_stay_one_row(self):
+        self.seed()
+        self.put("notes/Acme Widget Plan.md", note("Quiet cabbage garden."))
+        self.doc("Acme Widget Plan", summary="Sprockets.")
+        q = self.questions([{"q": "cabbage garden", "expect": ["Acme Widget Plan"], "top": 1},
+                            {"q": "sprockets", "expect": ["Acme Widget Plan"], "top": 1}])
+        out = self.run_main("--questions", str(q), "-v")[1]
+        self.assertIn("ok   rank 1: cabbage garden", out)
+        self.assertIn("FAIL", out)
+
+    def test_a_bom_crlf_document_is_found_through_main(self):
+        self.put_bytes("guidance/Acme Widget Plan/Acme Widget Plan.md", document(summary="Sprockets."))
+        q = self.questions([{"q": "sprockets", "expect": ["Acme Widget Plan"], "top": 1}])
+        self.assertEqual(self.run_main("--questions", str(q))[0], 0)
+
+    def test_the_sample_vault_has_no_guidance_zone(self):
+        profile = vault_profile.load_profile(vault_profile.find_profile(SAMPLE, None))
+        self.assertEqual(rc.searchable_documents(SAMPLE, profile), [])
+
+
 class TestSample(unittest.TestCase):
     def test_the_sample_vault_passes_its_own_questions(self):
         out, err = io.StringIO(), io.StringIO()

@@ -19,8 +19,10 @@ the audit log). "Just show me" is a **report-only** pass: write nothing and log 
   `vault_rename.py`.
 - **Light vs strict:** a strict profile fact-checks every changed note and lists notes past their freshness window;
   a light profile does neither, and every other step is the same.
-- **Guidance zone** (if the profile has one): read-only. Flag an overlap with a document for the user; never merge
-  a draft document or edit an approved one.
+- **Guidance zone** (if the profile has one): read-only. Documents join the overlap check, because two proposals or
+  designs on the same subject are a real finding, but only against each other (never against a note, and never
+  once `superseded` or `withdrawn`). They are not orphan, long-note, snapshot or SOP candidates: the document lint
+  owns their lifecycle. Never merge, condense, retire or delete a document, and never edit an approved one.
 
 ## Rules
 
@@ -46,8 +48,8 @@ the audit log). "Just show me" is a **report-only** pass: write nothing and log 
    error before starting.
 2. **Find the candidates.** Run `python <kit>/tools/vault_audit.py`. It prints the last audit date, then only the
    sections that have candidates: families that overlap, notes nothing links to, long notes, old dated snapshots,
-   source, system and SOP notes past their window, and candidate SOPs (only when the profile has an `sop` zone). It
-   judges nothing and writes nothing.
+   source, system and SOP notes past their window, and candidate SOPs (only when the profile has an `sop` zone). With
+   a guidance zone it adds "Guidance documents on the same subject". It judges nothing and writes nothing.
 3. **Decide per candidate.** Read the notes, summary first and then the body; a title is not enough and the list is
    only a prompt. Choose one:
 
@@ -58,6 +60,7 @@ the audit log). "Just show me" is a **report-only** pass: write nothing and log 
    | Retire | A note is superseded, or a snapshot has been replaced |
    | Link | Related notes that stay apart: add `related` both ways |
    | Offer an SOP | A "candidate SOPs" entry that is a repeatable process: propose a title and write it only on the user's yes, citing the note as `related` |
+   | Ask the owner | A "Guidance documents on the same subject" entry: read both documents, then tell the user how they overlap and ask which stands (a supersede, a link with `related`, or both kept). Change nothing yourself |
    | Leave | It is long or alone for a good reason, or only the user can judge it. Say why in the report |
 
    Keep the list of decisions and reasons in scratch space, never in the vault.
@@ -87,6 +90,7 @@ the audit log). "Just show me" is a **report-only** pass: write nothing and log 
 
 ## Never
 
+- Merge, condense, retire or delete a guidance document, even when the audit flags a pair: ask the owner.
 - Delete a note, merge a snapshot, meeting or source, or drop a `Source:` line.
 - Rename a note by hand, or commit with a lint error.
 - Skip the fact check on a rewritten note (strict), or log a pass that changed nothing.

@@ -989,5 +989,289 @@ class TestLinkScoreAndOrder(AuditCase):
         self.assertLess(text.index("[[Alpha Steps]]"), text.index("[[Zeta Steps]]"))
 
 
+def doc_file(type="proposal", status="draft", extra="", body="# x", created="2026-12-01"):
+    return (f"---\ntitle: x\ntype: {type}\nstatus: {status}\nversion: '0.1'\ncreated: {created}\n"
+            f"updated: {created}\nauthor: M\n{extra}---\n\n{body}\n")
+
+
+class DocCase(AuditCase):
+    def doc(self, name, **kw):
+        self.put(f"guidance/{name}/{name}.md", doc_file(**kw))
+
+    def pair(self, a="Acme Billing Proposal", b="Acme Billing Design", **kw):
+        self.doc(a, extra="topics: [ledger]\n", **kw)
+        self.doc(b, extra="topics: [ledger]\n", type=kw.get("type", "design"))
+
+    def docs_section(self):
+        return part(self.report(), "Guidance documents on the same subject")
+
+    def report(self, today=TODAY):
+        profile, notes, guidance = self.load()
+        documents = va.load_documents(self.root, profile)
+        return "\n".join(va.report(notes, guidance, profile, today, self.root, documents))
+
+
+class TestDocumentFamilies(DocCase):
+    """Documents are audited for overlap, against each other only, and are never merged."""
+
+    def test_two_documents_on_one_subject_are_a_family(self):
+        self.pair()
+        text = self.report()
+        self.assertIn("## Guidance documents on the same subject (1)", text)
+
+    def test_the_pair_line_names_each_document_with_type_and_status(self):
+        self.doc("Acme Billing Proposal", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", status="approved", extra="topics: [ledger]\n")
+        self.assertIn("- [[Acme Billing Design]] (design, approved) and [[Acme Billing Proposal]] (proposal, draft)",
+                      self.docs_section())
+
+    def test_the_overlap_line_gives_the_reasons(self):
+        self.pair()
+        self.assertIn("  - overlap: title word `acme`; title word `billing`; topic `ledger`", self.docs_section())
+
+    def test_the_section_tells_the_reader_to_ask_the_owner(self):
+        self.pair()
+        self.assertIn("ask the owner whether one supersedes the other; the audit never merges documents",
+                      self.docs_section())
+
+    def test_a_document_pair_is_never_listed_in_the_note_families_section(self):
+        self.pair()
+        text = self.report()
+        self.assertNotIn("## Families that overlap", text)
+        self.assertNotIn("Families that overlap", part(text, "Guidance documents on the same subject"))
+
+    def test_three_documents_form_one_group_with_commas(self):
+        self.pair()
+        self.doc("Acme Billing Review", extra="topics: [ledger]\n")
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+        line = [x for x in self.docs_section().splitlines() if x.startswith("- ")][0]
+        self.assertEqual(line.count("[["), 3)
+        self.assertNotIn(" and ", line)
+
+    def test_a_superseded_document_is_left_out(self):
+        self.doc("Acme Billing Proposal", status="superseded", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", extra="topics: [ledger]\n")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_withdrawn_document_is_left_out(self):
+        self.doc("Acme Billing Proposal", status="withdrawn", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", extra="topics: [ledger]\n")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_review_and_approved_documents_still_count(self):
+        self.doc("Acme Billing Proposal", status="review", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", status="approved", extra="topics: [ledger]\n")
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+
+    def test_a_link_alone_does_not_make_documents_a_family(self):
+        self.doc("Acme Billing Proposal", body="See [[Zephyr Rollout Design]].")
+        self.doc("Zephyr Rollout Design", type="design")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_link_plus_a_shared_title_word_does_make_a_family(self):
+        self.doc("Acme Billing Proposal", body="See [[Acme Rollout Design]].")
+        self.doc("Acme Rollout Design", type="design")
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+        self.assertIn("linked", self.docs_section())
+
+    def test_one_shared_title_word_is_not_enough(self):
+        self.doc("Acme Billing Proposal")
+        self.doc("Acme Rollout Design", type="design")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_document_is_never_grouped_with_a_note(self):
+        self.put("notes/Acme Billing Ledger.md", note(extra="topics: [ledger]\n"))
+        self.doc("Acme Billing Proposal", extra="topics: [ledger]\n")
+        text = self.report()
+        self.assertNotIn("## Families that overlap", text)
+        self.assertNotIn("Guidance documents", text)
+
+    def test_note_families_are_unchanged_when_documents_exist(self):
+        self.put("notes/Page Inventory Import.md", note(extra="topics: [ui]\n"))
+        self.put("notes/Page Inventory Master.md", note(extra="topics: [ui]\n"))
+        before = part(self.report(), "Families that overlap")
+        self.pair()
+        self.assertEqual(part(self.report(), "Families that overlap"), before)
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+
+    def test_the_section_comes_after_the_note_families(self):
+        self.put("notes/Page Inventory Import.md", note(extra="topics: [ui]\n"))
+        self.put("notes/Page Inventory Master.md", note(extra="topics: [ui]\n"))
+        self.pair()
+        headings = re.findall(r"^## (.*?) \(", self.report(), re.M)
+        self.assertEqual(headings[:2], ["Families that overlap", "Guidance documents on the same subject"])
+
+    def test_the_summary_counts_document_overlaps(self):
+        self.pair()
+        self.assertEqual(self.report().splitlines()[-1],
+                         "Summary: 0 live notes, 1 candidate (1 document overlaps).")
+
+    def test_a_file_beside_a_document_is_not_a_member(self):
+        self.pair()
+        self.put("guidance/Acme Billing Proposal/references/Acme Billing Notes.md",
+                 "---\ntopics: [ledger]\n---\n\nSee more.\n")
+        line = [x for x in self.docs_section().splitlines() if x.startswith("- ")][0]
+        self.assertNotIn("Acme Billing Notes", line)
+
+    def test_a_document_without_frontmatter_does_not_break_the_report(self):
+        self.put("guidance/Bare Doc/Bare Doc.md", "just text\n")
+        self.pair()
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+
+    def test_a_document_with_no_type_or_status_is_worded_plainly(self):
+        self.put("guidance/Acme Billing Proposal/Acme Billing Proposal.md", "---\ntopics: [ledger]\n---\n\nx\n")
+        self.put("guidance/Acme Billing Design/Acme Billing Design.md", "---\ntopics: [ledger]\n---\n\nx\n")
+        self.assertIn("(no type, no status)", self.docs_section())
+
+    def test_a_bom_and_crlf_document_pair_is_read(self):
+        for name in ("Acme Billing Proposal", "Acme Billing Design"):
+            path = self.root / "guidance" / name / f"{name}.md"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"\xef\xbb\xbf" + doc_file(extra="topics: [ledger]\n").replace("\n", "\r\n").encode())
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+
+    def test_a_crlf_superseded_document_is_left_out(self):
+        for name, status in (("Acme Billing Proposal", "superseded"), ("Acme Billing Design", "draft")):
+            path = self.root / "guidance" / name / f"{name}.md"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(doc_file(status=status, extra="topics: [ledger]\n").replace("\n", "\r\n").encode())
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_document_named_like_a_note_does_not_break_the_report(self):
+        self.put("notes/Acme Billing Proposal.md", note(extra="topics: [ledger]\n"))
+        self.pair()
+        self.assertIn("## Guidance documents on the same subject (1)", self.report())
+        self.assertNotIn("## Families that overlap", self.report())
+
+    def test_a_hidden_document_folder_is_not_read(self):
+        self.doc("_Acme Billing Proposal", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", extra="topics: [ledger]\n")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_folder_without_its_named_file_is_not_a_document(self):
+        self.put("guidance/Acme Billing Proposal/Other.md", doc_file(extra="topics: [ledger]\n"))
+        self.doc("Acme Billing Design", type="design", extra="topics: [ledger]\n")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_a_status_is_read_without_regard_to_case_or_padding(self):
+        self.doc("Acme Billing Proposal", status="Superseded", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Design", type="design", status="' withdrawn '", extra="topics: [ledger]\n")
+        self.doc("Acme Billing Review", type="review", extra="topics: [ledger]\n")
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_only_six_reasons_are_shown_for_a_document_group(self):
+        topics = "topics: [a1, a2, a3, a4, a5, a6, a7, a8]\n"
+        self.doc("Acme Billing Proposal", extra=topics)
+        self.doc("Acme Billing Design", type="design", extra=topics)
+        line = [x for x in self.docs_section().splitlines() if x.startswith("  - overlap:")][0]
+        self.assertEqual(line.count("; ") + 1, 6)
+
+    def test_a_same_named_note_is_listed_once_among_the_orphans(self):
+        self.put("notes/Acme Billing Proposal.md", note())
+        self.doc("Acme Billing Proposal")
+        self.assertEqual(part(self.report(), "Notes nothing links to").count("[[Acme Billing Proposal]]"), 1)
+
+    def test_the_old_report_call_without_documents_still_works(self):
+        self.pair()
+        profile, notes, guidance = self.load()
+        text = "\n".join(va.report(notes, guidance, profile, TODAY, self.root))
+        self.assertNotIn("Guidance documents", text)
+
+
+class TestDocumentsAreNotOtherCandidates(DocCase):
+    def test_an_unlinked_document_is_not_an_orphan(self):
+        self.doc("Lonely Plan")
+        self.assertNotIn("Lonely Plan", self.report())
+
+    def test_a_long_document_is_not_a_long_note(self):
+        self.doc("Huge Plan", body="- line\n" * 400)
+        self.assertNotIn("Long notes", self.report())
+
+    def test_a_dated_document_is_not_an_old_snapshot(self):
+        self.doc("2025-01-01 Old Plan")
+        self.assertNotIn("Dated snapshots", self.report())
+
+    def test_a_document_with_numbered_steps_is_not_a_candidate_sop(self):
+        self.doc("Steps Plan", body=steps(5) + "\n## Steps\n")
+        self.assertNotIn("candidate SOPs", self.report())
+
+    def test_a_stale_system_type_document_is_not_past_its_window(self):
+        self.doc("Old Plan", type="system", created="2024-01-01")
+        self.assertNotIn("past their window", self.report())
+
+    def test_documents_are_not_counted_as_live_notes(self):
+        self.pair()
+        self.assertIn("0 live notes, 0 non-blank body lines.", self.report())
+
+    def test_a_document_is_still_a_link_source(self):
+        self.put("notes/Evidence.md", note())
+        self.doc("Acme Plan", body="See [[Evidence]].")
+        self.assertNotIn("[[Evidence]]", self.report())
+
+    def test_a_document_related_entry_is_still_a_link(self):
+        self.put("notes/Evidence.md", note())
+        self.doc("Acme Plan", extra="related: [Evidence]\n")
+        self.assertNotIn("[[Evidence]]", self.report())
+
+    def test_a_note_does_not_become_an_orphan_by_citing_a_document(self):
+        self.put("notes/Cites.md", note(body="See [[Acme Plan]]."))
+        self.doc("Acme Plan")
+        self.assertIn("[[Cites]]", self.report())
+
+    def test_with_the_zone_off_documents_are_not_read(self):
+        self.put(".vault-kit.yml", LIGHT_PROFILE)
+        self.pair()
+        profile = vault_profile.load_profile(self.root / ".vault-kit.yml")
+        self.assertEqual(va.load_documents(self.root, profile), [])
+        self.assertNotIn("Guidance documents", self.report())
+
+    def test_with_the_zone_on_and_no_folder_there_are_none(self):
+        profile = vault_profile.load_profile(self.root / ".vault-kit.yml")
+        self.assertEqual(va.load_documents(self.root, profile), [])
+
+    def test_the_load_returns_one_note_per_document_in_force(self):
+        self.doc("Doc A")
+        self.doc("Doc B", status="superseded")
+        self.doc("Doc C", status="approved")
+        profile = vault_profile.load_profile(self.root / ".vault-kit.yml")
+        self.assertEqual([d.stem for d in va.load_documents(self.root, profile)], ["Doc A", "Doc C"])
+
+
+class TestDocumentMain(DocCase):
+    def test_main_prints_the_document_section_and_exits_zero(self):
+        self.pair()
+        code, out, err = self.run_main()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("## Guidance documents on the same subject (1)", out)
+        self.assertIn("[[Acme Billing Design]] (design, draft) and [[Acme Billing Proposal]] (proposal, draft)", out)
+
+    def test_main_is_repeatable_with_documents(self):
+        self.pair()
+        self.put("notes/Only.md", note())
+        self.assertEqual(self.run_main(), self.run_main())
+
+    def test_main_prints_no_document_section_when_the_zone_is_off(self):
+        self.put(".vault-kit.yml", FULL_PROFILE.replace("  guidance: guidance\n", ""))
+        self.pair()
+        self.assertNotIn("Guidance documents", self.run_main()[1])
+
+    def test_main_does_not_group_a_loose_file_beside_a_document(self):
+        self.doc("Acme Billing Proposal", extra="topics: [ledger]\n")
+        self.put("guidance/Acme Billing Proposal/Acme Billing Extra.md", doc_file(extra="topics: [ledger]\n"))
+        self.assertNotIn("Guidance documents", self.run_main()[1])
+
+    def test_main_leaves_the_documents_untouched(self):
+        self.pair()
+        path = self.root / "guidance/Acme Billing Proposal/Acme Billing Proposal.md"
+        before = path.read_bytes()
+        self.run_main()
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_the_skill_names_the_ask_the_owner_rule(self):
+        text = (Path(__file__).resolve().parent.parent / "skills" / "audit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Ask the owner", text)
+        self.assertIn("Guidance documents on the same subject", text)
+
+
 if __name__ == "__main__":
     unittest.main()

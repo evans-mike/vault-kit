@@ -13,8 +13,13 @@ keys or topics, never change the question.
   (the `_meta` folder is never a zone, and the file stays in the vault, not in this kit); `--questions`
   names another. `expect` may also be one name instead of a list.
 - A row is a live note: every note `vault_lint.load_notes` reads in the profile's zones except the inbox
-  and the archive. Its text is the note name, `summary`, `keys` and `topics`, never the body. The
-  guidance zone is not extracted yet, so it is ignored.
+  and the archive. Its text is the note name, `summary`, `keys` and `topics`, never the body.
+- When the profile has the guidance zone, every guidance document (`<zone>/<Name>/<Name>.md`, read by
+  `vault_guidance.load_documents`) is a row too. Its text is the document name (the folder stem), `summary`,
+  `keys` and `topics` if present, plus its `type` and `title` words: a document has no `keys`, so the title
+  and summary carry it. A document whose `status` is `superseded` or `withdrawn` is not searchable, as the
+  archive is not. A document named like a live note is not added: the note keeps the name. With the zone off
+  (or no zone folder on disk) nothing changes. `expect` may name a document.
 - The ranker is plain keyword matching, repeatable run to run: lowercase words, a crude stemmer (plurals,
   -ing, -ed, a trailing e), question and stop words dropped, and each word weighted by its rarity across
   the rows, `ln(1 + rows / rows containing the word)`. A tie counts against the expected note, so a
@@ -23,7 +28,7 @@ keys or topics, never change the question.
   mean reciprocal rank. `-v` also lists the passes with their rank.
 - Exit 0 when the pass rate is at least `--min` (default 1.0), 1 when it falls short. Exit 2 means the check
   could not run (bad profile, no vault, no live notes, an unreadable or invalid questions file, or an
-  expected note that is not live), with the reason on stderr: a renamed or retired note is a data error,
+  expected name that is neither a live note nor a searchable document), with the reason on stderr: a renamed or retired note is a data error,
   never a silent miss.
 - Read-only, no network, and not part of the commit gate: it is advice, not an invariant. It runs when
   asked, so the profile's `checks.retrieval` flag is not read here.
@@ -40,12 +45,14 @@ from typing import Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import vault_guidance  # noqa: E402
 import vault_lint  # noqa: E402
 import vault_profile  # noqa: E402
 from vault_lint import Note  # noqa: E402
 
 QUESTIONS_FILE = "_meta/retrieval-questions.json"
 EXCLUDED_ZONES = ("inbox", "archive")
+RETIRED_STATUSES = ("superseded", "withdrawn")
 DEFAULT_TOP = 3
 SHOWN = 3
 STOPWORDS = frozenset("""
@@ -113,7 +120,24 @@ def live(notes: Sequence[Note]) -> List[Note]:
 def row_text(note: Note) -> str:
     """What a searcher sees of one note before opening it: name, summary, keys and topics."""
     meta = note.meta
-    return " ".join([note.stem, _flat(meta.get("summary")), _flat(meta.get("keys")), _flat(meta.get("topics"))])
+    parts = [note.stem, _flat(meta.get("summary")), _flat(meta.get("keys")), _flat(meta.get("topics"))]
+    if note.zone == "guidance":
+        parts += [_flat(meta.get("type")), _flat(meta.get("title"))]
+    return " ".join(parts)
+
+
+def searchable_documents(root: Path, profile: "vault_profile.Profile") -> List[Note]:
+    """The guidance documents a search can return, as notes; none when the zone is off.
+
+    A document that is `superseded` or `withdrawn` is left out, like the archive.
+    """
+    documents, _ = vault_guidance.load_documents(root, profile)
+    found = []
+    for doc in documents:
+        if doc.note is None or str(doc.meta.get("status") or "").strip().lower() in RETIRED_STATUSES:
+            continue
+        found.append(doc.note)
+    return found
 
 
 def build_rows(notes: Sequence[Note]) -> Dict[str, FrozenSet[str]]:
@@ -258,14 +282,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (vault_profile.ProfileError, ValueError) as error:
         print(f"retrieval: {error}", file=sys.stderr)
         return 2
-    rows = build_rows(live(vault_lint.load_notes(vault, profile)))
+    notes = live(vault_lint.load_notes(vault, profile))
+    taken = {n.stem for n in notes}
+    notes += [d for d in searchable_documents(vault, profile) if d.stem not in taken]
+    rows = build_rows(notes)
     if not rows:
         print(f"retrieval: no live notes under {vault}", file=sys.stderr)
         return 2
     unknown = sorted({e for q in questions for e in q.expect if e not in rows})
     if unknown:
         for name in unknown:
-            print(f"retrieval: [[{name}]] is not a live note: fix the name in the questions file", file=sys.stderr)
+            print(f"retrieval: [[{name}]] is not a live note or guidance document: fix the name in the questions file", file=sys.stderr)
         return 2
     results = run(questions, rows, args.top)
     print("\n".join(report(results, args.top, args.verbose)))
