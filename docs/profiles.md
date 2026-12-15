@@ -7,7 +7,7 @@ secrets. `tools/vault_profile.py` reads and validates it; `tools/vault_lint.py` 
 
 An agent resolves the vault in this order and stops at the first match:
 
-1. A path the user names, or the working directory when it holds a `.obsidian/` folder.
+1. A path the user names, or the working directory when it holds a `.obsidian/` folder or a `.vault-kit.yml` file.
 2. A path declared in the agent's instruction file, or the `VAULT_KIT_VAULT` environment variable.
 3. `~/.config/vault-kit/config.yml` with `vault: <path>`.
 4. Ask once, and offer to record the answer.
